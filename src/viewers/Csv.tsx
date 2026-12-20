@@ -1,3 +1,4 @@
+import { required } from "../lib/assert";
 import { createMemo, createSignal, For, onCleanup, onMount } from "solid-js";
 import { parseCsv } from "./data";
 import css from "./Viewer.module.css";
@@ -28,7 +29,9 @@ export default function Csv(p: { text: string }) {
   onMount(() => {
     const ro = new ResizeObserver(() => setHeight(scroller.clientHeight));
     ro.observe(scroller);
-    onCleanup(() => ro.disconnect());
+    onCleanup(() => {
+      ro.disconnect();
+    });
   });
   return (
     <div
@@ -68,7 +71,7 @@ export default function Csv(p: { text: string }) {
                       classList={{
                         [css.number]:
                           /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?%?$/i.test(
-                            row[i]?.trim(),
+                            required(row[i], "row[i]")?.trim(),
                           ),
                       }}
                       title={row[i]}

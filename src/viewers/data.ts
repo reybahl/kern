@@ -34,11 +34,11 @@ export function patches(text: string) {
     .split(git ? /^(?=diff --git )/m : /^(?=--- [^\n]+\n\+\+\+ )/m)
     .filter(Boolean)
     .map((code, i) => {
-      const title = code.match(/^\+\+\+ (?:b\/)?([^\t\n]+)/m)?.[1];
+      const title = /^\+\+\+ (?:b\/)?([^\t\n]+)/m.exec(code)?.[1];
       const file =
         title && title !== "/dev/null"
           ? title
-          : code.match(/^(?:--- (?:a\/)?|diff --git .* b\/)([^\t\n]+)/m)?.[1];
+          : /^(?:--- (?:a\/)?|diff --git .* b\/)([^\t\n]+)/m.exec(code)?.[1];
       return { file: file || "Patch " + (i + 1), code: code.trimEnd() };
     });
 }

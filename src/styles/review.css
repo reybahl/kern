@@ -10,6 +10,7 @@
   border-left: 1px solid var(--border);
   z-index: 3;
 }
+
 .review header,
 .comment footer,
 .comment-title {
@@ -18,20 +19,25 @@
   gap: 6px;
   font-weight: 530;
 }
+
 .review header {
   flex: none;
   padding: 14px 15px 9px;
   font-size: 13px;
 }
+
 .review header span {
   margin-right: auto;
+  white-space: nowrap;
 }
+
 .review header span,
 .comment small {
   color: var(--ink-muted);
   font-size: 11px;
   font-weight: 430;
 }
+
 .comment {
   background: var(--bg-elevated);
   border-radius: 10px;
@@ -41,23 +47,28 @@
   box-shadow: 0 1px 2px #18140c04;
   overflow-wrap: anywhere;
 }
+
 .comment[data-resolved="true"] {
   opacity: 0.76;
 }
+
 .comment-title {
   width: 100%;
   padding: 0;
   justify-content: flex-start;
   font-size: 12px;
 }
+
 .comment-title span {
   text-overflow: ellipsis;
   overflow: hidden;
   margin-right: auto;
 }
+
 .comment-title[aria-expanded="false"] svg {
   transform: rotate(-90deg);
 }
+
 .comment blockquote,
 .comment .quote {
   display: -webkit-box;
@@ -73,11 +84,13 @@
   font: 14px/1.45 var(--serif);
   color: var(--ink-muted);
 }
+
 .comment p {
   font-size: 13px;
   line-height: 1.5;
   white-space: pre-wrap;
 }
+
 .comment textarea {
   display: block;
   position: static;
@@ -88,22 +101,27 @@
   font: 13px/1.55 var(--sans);
   resize: vertical;
 }
+
 .comment footer {
   justify-content: space-between;
   font-size: 11.5px;
   color: var(--ink-muted);
   margin-top: 6px;
 }
+
 .comment footer button:last-child {
   color: var(--accent);
 }
+
 .composing {
   border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
 }
+
 .comment button:disabled {
   opacity: 0.4;
   cursor: default;
 }
+
 .feedback,
 .selection-note {
   font-size: 12px;
@@ -113,12 +131,14 @@
   padding: 6px 11px;
   background: var(--bg-elevated);
 }
+
 .selection-note {
   position: fixed;
   z-index: 6;
   box-shadow: 0 3px 15px #18140c18;
 }
-.block.reviewed:after {
+
+.block.reviewed::after {
   position: absolute;
   content: "";
   top: 0.55em;
@@ -128,9 +148,11 @@
   border-radius: 50%;
   background: var(--accent);
 }
+
 .block.reviewed {
   background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
+
 .editor-note {
   position: absolute;
   right: 8px;
@@ -139,29 +161,36 @@
   background: var(--bg-panel);
   padding: 3px;
 }
+
 @container (max-width:810px) {
   .stage:has(> .review) {
     flex-direction: column;
   }
+
   .review {
     width: 100%;
     border-left: 0;
     border-top: 1px solid var(--border);
     padding: 0;
   }
+
   .review header {
     padding: 5px 13px;
   }
+
   .comment.composing {
     padding: 9px;
   }
+
   .comment textarea {
     min-height: 56px;
   }
+
   .comment blockquote {
     margin: 5px 0;
     -webkit-line-clamp: 1;
   }
+
   .comment footer {
     margin-top: 0;
   }
@@ -177,11 +206,13 @@
   color: transparent;
   pointer-events: none;
 }
+
 .marks mark {
   background: var(--highlight-pulse);
   color: transparent;
   border-radius: 3px;
 }
+
 @container (max-width:940px) {
   .status button {
     font-size: 0;
@@ -196,19 +227,23 @@
   min-height: 0;
   scroll-padding: 10px;
 }
+
 .composing footer {
   background: var(--bg-elevated);
   position: sticky;
   bottom: -1px;
   padding-top: 3px;
 }
+
 @container (max-width:810px) {
   .review-scroll {
     padding-bottom: 6px;
   }
+
   .composing {
     margin-bottom: 4px;
   }
+
   .composing small {
     display: block;
     white-space: nowrap;
@@ -220,28 +255,31 @@
 .review header button {
   padding: 5px;
 }
-.review header span {
-  white-space: nowrap;
-}
+
 .review-scroll .composing textarea:focus {
   outline: none;
 }
+
 .review-scroll .composing textarea {
   box-shadow: inset 0 -1px var(--border);
   min-height: 70px;
 }
+
 @container (max-width:810px) {
   .review-scroll .composing textarea {
     min-height: 48px;
     max-height: 72px;
     padding-block: 2px;
   }
+
   .composing blockquote {
     max-height: 21px;
   }
+
   .review .composing {
     padding: 7px 10px;
   }
+
   .review-scroll .composing footer {
     margin-top: 1px;
   }

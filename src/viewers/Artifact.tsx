@@ -1,4 +1,12 @@
-import { lazy, Switch, Match, createEffect, on, onCleanup } from "solid-js";
+import {
+  lazy,
+  Switch,
+  Match,
+  createEffect,
+  on,
+  onCleanup,
+  untrack,
+} from "solid-js";
 import { extension, type Draft } from "../workspace";
 import css from "./Viewer.module.css";
 const Frame = lazy(() => import("./Frame")),
@@ -10,7 +18,7 @@ export default function Artifact(p: {
   text: string;
   notice: (s: string) => void;
 }) {
-  const d = p.doc,
+  const d = untrack(() => p.doc),
     ext = extension(d.name);
   let host!: HTMLDivElement;
   const pos = { left: 0, top: d.readScroll };
@@ -29,7 +37,9 @@ export default function Artifact(p: {
   createEffect(
     on(
       () => p.text,
-      () => queueMicrotask(restore),
+      () => {
+        queueMicrotask(restore);
+      },
     ),
   );
   const observer = new MutationObserver(() => {

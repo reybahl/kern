@@ -1,4 +1,5 @@
-import { For, Show, createSignal, onMount, onCleanup } from "solid-js";
+import { required } from "./lib/assert";
+import { For, Show, createSignal, onMount, onCleanup, untrack } from "solid-js";
 import { Copy, Check } from "lucide-solid";
 import { escape, rows, type Block } from "./markdown";
 
@@ -25,11 +26,13 @@ export default function Card(props: {
   block: Block;
   notice: (message: string) => void;
 }) {
-  const b = props.block,
+  const b = untrack(() => props.block),
     lang = b.lang || "text",
-    code = b.code!;
+    code = required(b.code, "b.code");
   const diff = lang === "diff" || lang === "patch";
-  const name = languages[lang] || lang[0].toUpperCase() + lang.slice(1);
+  const name =
+    languages[lang] ||
+    required(lang[0], "lang[0]").toUpperCase() + lang.slice(1);
   const [lines, setLines] = createSignal<string[]>();
   const [copied, setCopied] = createSignal(false);
   const table = rows(code, diff);
@@ -47,9 +50,14 @@ export default function Card(props: {
                 release = module.retainWorker();
                 return module.highlight(b);
               }
+              return undefined;
             })
             .then((result) => {
               if (alive) setLines(result);
+            })
+            .catch(() => {
+              // Leave escaped plain text visible if a lazy grammar chunk fails.
+              if (alive) setLines(undefined);
             });
         }
       },
@@ -82,7 +90,11 @@ export default function Card(props: {
         <Show when={b.caption}>
           <span class={style.caption}>{b.caption}</span>
         </Show>
-        <button title="Copy code" aria-label="Copy code" onClick={copyCode}>
+        <button
+          title="Copy code"
+          aria-label="Copy code"
+          onClick={() => void copyCode()}
+        >
           {copied() ? <Check size={14} /> : <Copy size={14} />}{" "}
           {copied() ? "Copied" : "Copy"}
         </button>
@@ -97,6 +109,7 @@ export default function Card(props: {
                 </span>
                 <span
                   data-syntax=""
+                  // eslint-disable-next-line solid/no-innerhtml -- The worker escapes token text and the fallback escapes source.
                   innerHTML={lines()?.[i()] || escape(row.line)}
                 />
                 {"\n"}

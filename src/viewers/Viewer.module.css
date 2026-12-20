@@ -8,10 +8,12 @@
   outline: none;
   overscroll-behavior: contain;
 }
+
 .scroll > p {
   padding: 20px;
   color: var(--ink-muted);
 }
+
 .table {
   font-size: 13px;
   width: 100%;
@@ -19,6 +21,7 @@
   border-spacing: 0;
   table-layout: fixed;
 }
+
 .table th,
 .table td {
   text-align: left;
@@ -30,10 +33,12 @@
   border-bottom: 1px solid var(--border);
   border-right: 1px solid var(--border);
 }
+
 .table th {
   font-weight: 520;
   color: var(--ink-muted);
 }
+
 .table thead th,
 .search {
   position: sticky;
@@ -43,18 +48,22 @@
   height: 41px;
   color: var(--ink);
 }
+
 .table th:first-child {
   width: 60px;
   text-align: right;
   font: 11px var(--mono);
 }
+
 .table .number {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
 .stripe {
   background: color-mix(in srgb, var(--bg-panel) 60%, transparent);
 }
+
 .search,
 .node,
 .diagram figcaption {
@@ -65,6 +74,7 @@
   color: var(--ink-muted);
   border-bottom: 1px solid var(--border);
 }
+
 .search input {
   flex: 1;
   border: 0;
@@ -72,11 +82,13 @@
   outline: 0;
   color: var(--ink);
 }
+
 .node {
   height: 36px;
   font: 13px var(--mono);
   border-color: color-mix(in srgb, var(--border) 45%, transparent);
 }
+
 .node button:first-child {
   color: var(--ink);
   flex: 0 0 auto;
@@ -85,13 +97,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
 .node svg {
   vertical-align: middle;
   margin-right: 5px;
 }
+
 .node button[aria-expanded="true"] svg {
   transform: rotate(90deg);
 }
+
 .node .value {
   min-width: 0;
   margin-right: auto;
@@ -101,18 +116,22 @@
   white-space: pre;
   color: var(--accent);
 }
+
 .node button[title]:nth-last-child(-n + 2) {
   opacity: 0;
 }
+
 .node:hover button,
 .node:focus-within button {
   opacity: 1 !important;
 }
+
 .diff {
   display: flex;
   width: 100%;
   min-width: 0;
 }
+
 .diff nav {
   padding: 16px 10px;
   overflow: auto;
@@ -120,6 +139,7 @@
   overscroll-behavior: contain;
   border-right: 1px solid var(--border);
 }
+
 .diff nav button {
   display: block;
   text-align: left;
@@ -131,14 +151,17 @@
   font: 12px var(--mono);
   padding: 8px 10px;
 }
+
 .diff nav button[aria-current] {
   color: var(--accent);
   background: var(--bg-panel);
 }
+
 .diff .scroll {
   padding: 0 clamp(10px, 2.2vw, 26px) 22vh;
   scroll-padding-top: 22px;
 }
+
 .source,
 .diagram pre {
   margin: 0;
@@ -146,10 +169,12 @@
   tab-size: 2;
   font: 13px/1.75 var(--mono);
 }
+
 .frame {
   position: relative;
   overflow: hidden;
 }
+
 .frame iframe {
   position: absolute;
   inset: 0;
@@ -158,23 +183,29 @@
   border: none;
   background: var(--bg-canvas);
 }
+
 .diagram {
   --diagram-accent: var(--accent);
+
   border: 1px solid var(--border);
   background: var(--bg-panel);
   margin: 22px 0;
   border-radius: 11px;
 }
+
 .diagram figcaption {
   font: 12px var(--sans);
   height: 40px;
 }
+
 .diagram button {
   margin-left: auto;
 }
+
 .diagram div {
   text-align: center;
 }
+
 .diagram pre {
   overflow: auto;
 }
@@ -184,6 +215,7 @@
   flex: none;
   min-width: 0;
 }
+
 .diff nav button span {
   display: block;
   text-overflow: ellipsis;
@@ -191,6 +223,7 @@
   direction: rtl;
   text-align: left;
 }
+
 .diff nav button small {
   display: block;
   text-overflow: ellipsis;
@@ -201,6 +234,7 @@
   color: var(--ink-muted);
   margin-top: 3px;
 }
+
 .diff nav h2 {
   font: 600 10.5px var(--sans);
   text-transform: uppercase;
@@ -208,6 +242,7 @@
   margin: 0 10px 9px;
   color: var(--ink-muted);
 }
+
 .node > button:nth-last-child(-n + 2) {
   flex: none;
 }

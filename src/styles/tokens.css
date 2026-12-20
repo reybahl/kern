@@ -1,11 +1,13 @@
-@import "./themes.css";
+@import url("./themes.css");
+
 :root {
   --highlight-pulse: color-mix(in srgb, var(--accent) 15%, transparent);
   --sans: "Inter Variable", system-ui, sans-serif;
-  --serif: "Source Serif 4 Variable", Georgia, serif;
-  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --serif: "Source Serif 4 Variable", georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, menlo, monospace;
   --ease: cubic-bezier(0.2, 0.75, 0.3, 1);
 }
+
 html,
 body,
 #root {
@@ -14,6 +16,7 @@ body,
   background: var(--bg-canvas);
   color: var(--ink);
 }
+
 :root[data-preview] * {
   transition: none !important;
 }

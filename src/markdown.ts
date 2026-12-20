@@ -1,16 +1,17 @@
+import { required } from "./lib/assert";
 import { Marked } from "marked";
 import DOMPurify from "dompurify";
 
-export type Block = {
+export interface Block {
   raw: string;
   html: string;
-  heading?: string;
-  depth?: number;
+  heading?: string | undefined;
+  depth?: number | undefined;
   code?: string;
   lang?: string;
-  caption?: string;
+  caption?: string | undefined;
   tasks?: number[];
-};
+}
 export const escape = (s: string) =>
   s
     .replaceAll("&", "&amp;")
@@ -34,13 +35,17 @@ const renderer = new Marked({
   },
 });
 function parse(raw: string): Block {
-  const heading = raw.match(/^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
-  const fence = raw
-    .replaceAll("\r\n", "\n")
-    .match(/^ {0,3}(`{3,}|~{3,})[ \t]*([^\s]*)[ \t]*(.*)(?:\n|$)/);
+  const heading = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(raw);
+  const fence = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s]*)[ \t]*(.*)(?:\n|$)/.exec(
+    raw.replaceAll("\r\n", "\n"),
+  );
   if (fence) {
     const end = new RegExp(
-      "(?:^|\\n) {0,3}" + fence[1][0] + "{" + fence[1].length + ",}\\s*$",
+      "(?:^|\\n) {0,3}" +
+        required(fence[1], "fence[1]")[0] +
+        "{" +
+        required(fence[1], "fence[1]").length +
+        ",}\\s*$",
     );
     const code = raw
       .replaceAll("\r\n", "\n")
@@ -51,7 +56,7 @@ function parse(raw: string): Block {
       html: "",
       lang: code.startsWith("diff --git ")
         ? "diff"
-        : fence[2].toLowerCase() || "text",
+        : required(fence[2], "fence[2]").toLowerCase() || "text",
       caption: fence[3],
       code,
     };
@@ -62,7 +67,9 @@ function parse(raw: string): Block {
       html: "",
       lang: "diff",
       code: raw,
-      caption: raw.split("\n")[0].split(" b/").at(-1),
+      caption: required(raw.split("\n")[0], 'raw.split("\\n")[0]')
+        .split(" b/")
+        .at(-1),
     };
   const html = DOMPurify.sanitize(renderer.parse(raw, { async: false }), {
     ALLOWED_TAGS: [
@@ -108,23 +115,23 @@ function parse(raw: string): Block {
   }).trim();
   const tasks = [
     ...raw.matchAll(/^(\s*(?:[-*+]|\d+[.)])\s+\[)[ xX]\](?=\s|$)/gm),
-  ].map((m) => m.index + m[1].length);
+  ].map((m) => m.index + required(m[1], "m[1]").length);
   return {
     raw,
     html: tasks.length ? html.replaceAll(' disabled=""', "") : html,
     tasks,
-    depth: heading?.[1].length,
-    heading: heading?.[2].replace(/[*_`]/g, ""),
+    depth: heading?.[1]?.length,
+    heading: heading?.[2]?.replace(/[*_`]/g, ""),
   };
 }
 const starts =
   /^ {0,3}(?:#{1,6}\s|(?:`{3,}|~{3,})|>|(?:[-*+]|\d+[.)])\s)|^diff --git /;
 const list = /^ {0,3}(?:[-*+]|\d+[.)])\s/;
-export type DocumentView = {
+export interface DocumentView {
   blocks: Block[];
   offsets: Map<Block, number>;
   source: string;
-};
+}
 export const blank = (): DocumentView => ({
   blocks: [],
   offsets: new Map(),
@@ -150,23 +157,27 @@ export function parseDocument(
   let i = 0,
     offset = 0;
   function advance() {
-    offset += lines[i++].length + 1;
+    offset += required(lines[i++], "lines[i++]").length + 1;
   }
   while (i < lines.length) {
-    const line = lines[i];
+    const line = required(lines[i], "Markdown line");
     if (!line.trim()) {
       advance();
       continue;
     }
     const from = offset;
-    const fence = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    const fence = /^ {0,3}(`{3,}|~{3,})/.exec(line);
     advance();
     if (fence) {
       const end = new RegExp(
-        "^ {0,3}" + fence[1][0] + "{" + fence[1].length + ",}\\s*$",
+        "^ {0,3}" +
+          required(fence[1], "fence[1]")[0] +
+          "{" +
+          required(fence[1], "fence[1]").length +
+          ",}\\s*$",
       );
       while (i < lines.length) {
-        const done = end.test(lines[i]);
+        const done = end.test(required(lines[i], "lines[i]"));
         advance();
         if (done) break;
       }
@@ -174,14 +185,14 @@ export function parseDocument(
       while (
         i < lines.length &&
         lines[i] &&
-        !lines[i].startsWith("diff --git ")
+        !required(lines[i], "lines[i]").startsWith("diff --git ")
       )
         advance();
     } else if (!/^ {0,3}#{1,6}\s/.test(line)) {
       const group = list.test(line),
         quote = line.startsWith(">");
-      while (i < lines.length && lines[i].trim()) {
-        const next = lines[i];
+      while (i < lines.length && required(lines[i], "lines[i]").trim()) {
+        const next = required(lines[i], "next Markdown line");
         if (
           starts.test(next) &&
           !(group && (list.test(next) || /^\s/.test(next))) &&
@@ -203,10 +214,10 @@ export function rows(code: string, diff: boolean) {
   let left = 1,
     right = 1;
   return code.split("\n").map((line, index) => {
-    const hunk = diff && line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)/);
+    const hunk = diff && /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(line);
     if (hunk) {
-      left = +hunk[1];
-      right = +hunk[2];
+      left = +required(hunk[1], "hunk[1]");
+      right = +required(hunk[2], "hunk[2]");
       return { kind: "hunk", n: "", line };
     }
     if (!diff) return { kind: "", n: index + 1, line };

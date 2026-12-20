@@ -1,7 +1,15 @@
+import { required } from "./lib/assert";
 import { Resize, type Panel } from "./Resize";
 import { Mark } from "./Mark";
-import { createEffect, on, onCleanup } from "solid-js";
-import { For, Show, createMemo, createSignal } from "solid-js";
+import {
+  createEffect,
+  on,
+  onCleanup,
+  For,
+  Show,
+  createMemo,
+  createSignal,
+} from "solid-js";
 import {
   Folder,
   FolderOpen,
@@ -21,7 +29,10 @@ import css from "./styles/Sidebar.module.css";
 export function base(name: string) {
   return name.split("/").at(-1) ?? "";
 }
-type Tree = { folders: Map<string, Tree>; files: string[] };
+interface Tree {
+  folders: Map<string, Tree>;
+  files: string[];
+}
 function tree(names: string[]) {
   const root: Tree = { folders: new Map(), files: [] };
   for (const name of names) {
@@ -29,7 +40,7 @@ function tree(names: string[]) {
     for (const dir of name.split("/").slice(0, -1)) {
       if (!node.folders.has(dir))
         node.folders.set(dir, { folders: new Map(), files: [] });
-      node = node.folders.get(dir)!;
+      node = required(node.folders.get(dir), "node.folders.get(dir)");
     }
     node.files.push(name);
   }
@@ -75,7 +86,9 @@ export function Sidebar(p: {
       },
     ),
   );
-  onCleanup(() => cancelAnimationFrame(frame));
+  onCleanup(() => {
+    cancelAnimationFrame(frame);
+  });
   function toggle(dir: string) {
     setHidden((prev) => {
       const next = new Set(prev);
@@ -94,7 +107,9 @@ export function Sidebar(p: {
               <div class={css.folder}>
                 <button
                   aria-expanded={!hidden().has(path)}
-                  onClick={() => toggle(path)}
+                  onClick={() => {
+                    toggle(path);
+                  }}
                 >
                   <ChevronDown class={css.chevron} size={13} />
                   <Folder size={16} />
@@ -126,7 +141,9 @@ export function Sidebar(p: {
                 class={css.file}
                 title={name}
                 aria-current={p.active === name ? "page" : undefined}
-                onClick={() => p.open(name)}
+                onClick={() => {
+                  p.open(name);
+                }}
               >
                 {name.startsWith("Plans/") ? (
                   <ListChecks size={16} />
@@ -145,7 +162,9 @@ export function Sidebar(p: {
                 class={css.remove}
                 aria-label={"Delete " + name}
                 title="Delete file…"
-                onClick={() => p.remove(name)}
+                onClick={() => {
+                  p.remove(name);
+                }}
               >
                 <Trash2 size={13} />
               </button>
@@ -168,17 +187,27 @@ export function Sidebar(p: {
         <button
           title="Toggle sidebar  ⌘\"
           aria-label="Toggle sidebar"
-          onClick={() => p.run("sidebar")}
+          onClick={() => {
+            p.run("sidebar");
+          }}
         >
           <PanelLeft size={17} />
         </button>
       </div>
       <div class={css.actions}>
-        <button onClick={() => p.run("files")}>
+        <button
+          onClick={() => {
+            p.run("files");
+          }}
+        >
           <Search />
           Quick open<kbd>⌘ P</kbd>
         </button>
-        <button onClick={() => p.run("new")}>
+        <button
+          onClick={() => {
+            p.run("new");
+          }}
+        >
           <SquarePen />
           New draft<kbd>⌘ N</kbd>
         </button>
@@ -189,7 +218,9 @@ export function Sidebar(p: {
           <button
             title="Close Folder"
             aria-label="Close Folder"
-            onClick={() => p.run("close-folder")}
+            onClick={() => {
+              p.run("close-folder");
+            }}
           >
             <X size={14} />
           </button>
@@ -197,7 +228,9 @@ export function Sidebar(p: {
         <button
           title="Open folder  ⌥⌘O"
           aria-label="Open folder"
-          onClick={() => p.run("pick")}
+          onClick={() => {
+            p.run("pick");
+          }}
         >
           <FolderOpen size={16} />
         </button>
@@ -226,7 +259,9 @@ export function Sidebar(p: {
                   class={css.file}
                   title={ref}
                   aria-current={ref === p.active ? "page" : undefined}
-                  onClick={() => p.open(ref)}
+                  onClick={() => {
+                    p.open(ref);
+                  }}
                 >
                   <FileText size={15} />
                   <span>{p.title(ref)}</span>
@@ -236,7 +271,9 @@ export function Sidebar(p: {
                   class={css.remove}
                   title="Delete file…"
                   aria-label={"Delete " + ref}
-                  onClick={() => p.remove(ref)}
+                  onClick={() => {
+                    p.remove(ref);
+                  }}
                 >
                   <Trash2 size={13} />
                 </button>
@@ -246,16 +283,29 @@ export function Sidebar(p: {
         </Show>
       </nav>
       <div class={css.foot}>
-        <button title="Switch theme" onClick={() => p.run("themes")}>
+        <button
+          title="Switch theme"
+          onClick={() => {
+            p.run("themes");
+          }}
+        >
           <i class={css.dot} />
           {p.theme}
           <ChevronsUpDown size={13} style={{ "margin-left": "auto" }} />
         </button>
-        <button onClick={() => p.run("commands")}>
+        <button
+          onClick={() => {
+            p.run("commands");
+          }}
+        >
           <Command size={16} />
           Commands<kbd>⌘ K</kbd>
         </button>
-        <button onClick={() => p.run("settings")}>
+        <button
+          onClick={() => {
+            p.run("settings");
+          }}
+        >
           <Settings2 size={16} />
           Preferences<kbd>⌘ ,</kbd>
         </button>

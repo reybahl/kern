@@ -1,3 +1,4 @@
+import { required } from "../src/lib/assert";
 import { test, expect } from "bun:test";
 import {
   rows,
@@ -40,7 +41,9 @@ test("toggle by source offset preserves Unicode and line endings", () => {
     ...compile(s),
     tasks: [3, 14],
   }));
-  expect(toggleTask(doc, doc.blocks[1], 0)).toBe(text.replace("[ ]", "[x]"));
+  expect(toggleTask(doc, required(doc.blocks[1], "doc.blocks[1]"), 0)).toBe(
+    text.replace("[ ]", "[x]"),
+  );
 });
 test("diff hunks track old and new lines independently", () => {
   expect(
@@ -53,7 +56,7 @@ test("raw patch stays intact and HTML is escaped", () => {
   const doc = parseDocument(
     "diff --git a/x b/x\n--- a/x\n+++ b/x\n-<p>\n+<hr>",
   );
-  expect(doc.blocks[0].lang).toBe("diff");
+  expect(required(doc.blocks[0], "doc.blocks[0]").lang).toBe("diff");
   expect(publish(doc)).toContain("&lt;hr&gt;");
 });
 test("exact stress fixture size and cards", () => {

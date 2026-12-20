@@ -1,4 +1,7 @@
 import { spawn } from "node:child_process";
+import { required } from "../src/lib/assert";
+import { parseReport } from "./protocol";
+import { parseNotes } from "../src/lib/notes";
 import { createInterface } from "node:readline";
 import {
   mkdtemp,
@@ -157,34 +160,37 @@ async function test(scenario: string, ...args: string[]) {
       console.log(line);
       if (line.startsWith("KERN_IMAGE ")) {
         const [, id, value] = line.split(" ");
-        images.set(Number(id), value);
+        images.set(Number(id), required(value, "snapshot digest"));
       }
       if (!line.startsWith("KERN_BENCH ")) continue;
-      const data = JSON.parse(line.slice(11));
+      const data = parseReport(line.slice(11));
       if (data.stage === "success") passed = true;
       if (data.stage === "route") {
-        const child = Bun.spawn([binary, data.path], {
+        const child = Bun.spawn([binary, required(data.path, "route path")], {
           cwd: root,
           env: { ...env, KERN_FLOW: "secondary" },
           stdout: "ignore",
           stderr: "inherit",
         });
-        const timer = setTimeout(() => child.kill(), 3500);
+        const timer = setTimeout(() => {
+          child.kill();
+        }, 3500);
         const code = await child.exited;
         clearTimeout(timer);
         check.equal(code, 0);
       }
       if (data.stage === "replace") {
-        const name = data.kind + ".html";
+        const kind = required(data.kind, "replacement kind");
+        const name = kind + ".html";
         if (!data.short)
           for (let i = 0; i < 5; i++)
-            await replace(name, html(data.kind, "update " + i, 4600 + i * 60));
-        await replace(name, html(data.kind, "final", data.short ? 95 : 5500));
+            await replace(name, html(kind, "update " + i, 4600 + i * 60));
+        await replace(name, html(kind, "final", data.short ? 95 : 5500));
       }
       if (data.stage === "metadata") {
-        const saved = JSON.parse(await Bun.file(notes).text());
-        check.equal(saved[0].text, "original note");
-        check.equal(saved[1].text, "still reviewing");
+        const saved = parseNotes(await Bun.file(notes).text());
+        check.equal(required(saved[0], "first note").text, "original note");
+        check.equal(required(saved[1], "second note").text, "still reviewing");
         check.equal(await read(first), firstText);
       }
       if (data.stage === "race") {

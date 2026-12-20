@@ -1,13 +1,18 @@
-import { createSignal, createMemo, For, Show } from "solid-js";
+import { createSignal, createMemo, For, Show, untrack } from "solid-js";
 import { Copy, Link, ChevronRight, Search } from "lucide-solid";
 import { copy } from "../clipboard";
+import { parseJson } from "../lib/json";
 import css from "./Viewer.module.css";
-type Entry = { key: string; path: string; value: unknown };
+interface Entry {
+  key: string;
+  path: string;
+  value: unknown;
+}
 export default function Json(p: { text: string; notice: (s: string) => void }) {
   const [query, setQuery] = createSignal("");
   const parsed = createMemo(() => {
     try {
-      return { value: JSON.parse(p.text) };
+      return { value: parseJson(p.text) };
     } catch (e) {
       return { error: String(e) };
     }
@@ -38,7 +43,7 @@ export default function Json(p: { text: string; notice: (s: string) => void }) {
     function visit(row: Entry) {
       if (matches.length >= 500) return;
       if (
-        (row.key + " " + (object(row.value) ? "" : row.value))
+        (row.key + " " + (object(row.value) ? "" : String(row.value)))
           .toLowerCase()
           .includes(search)
       )
@@ -49,7 +54,7 @@ export default function Json(p: { text: string; notice: (s: string) => void }) {
     return matches;
   });
   function Node(props: { entry: Entry; depth: number }) {
-    const e = props.entry;
+    const e = untrack(() => props.entry);
     const group = object(e.value);
     const [open, setOpen] = createSignal(expanded.has(e.path));
     function toggle() {
@@ -58,8 +63,12 @@ export default function Json(p: { text: string; notice: (s: string) => void }) {
     }
     function send(path = false) {
       void copy(path ? e.path : JSON.stringify(e.value, null, 2))
-        .then(() => p.notice(path ? "Path copied" : "Value copied"))
-        .catch(() => p.notice("Couldn’t access clipboard"));
+        .then(() => {
+          p.notice(path ? "Path copied" : "Value copied");
+        })
+        .catch(() => {
+          p.notice("Couldn’t access clipboard");
+        });
     }
     return (
       <>
@@ -72,24 +81,43 @@ export default function Json(p: { text: string; notice: (s: string) => void }) {
           <button
             title={e.path}
             aria-expanded={group ? open() : undefined}
-            onClick={() => (group ? toggle() : send())}
+            onClick={() => {
+              if (group) toggle();
+              else send();
+            }}
           >
             <Show when={group}>
               <ChevronRight size={13} />
             </Show>
             {query() && !props.depth ? e.path : e.key}
           </button>
-          <button class={css.value} onClick={() => send()} title="Copy value">
+          <button
+            class={css.value}
+            onClick={() => {
+              send();
+            }}
+            title="Copy value"
+          >
             {group
               ? (Array.isArray(e.value) ? "Array" : "Object") +
                 " · " +
                 Object.keys(e.value as object).length
               : JSON.stringify(e.value)}
           </button>
-          <button title="Copy path" onClick={() => send(true)}>
+          <button
+            title="Copy path"
+            onClick={() => {
+              send(true);
+            }}
+          >
             <Link size={13} />
           </button>
-          <button title="Copy value" onClick={() => send()}>
+          <button
+            title="Copy value"
+            onClick={() => {
+              send();
+            }}
+          >
             <Copy size={13} />
           </button>
         </div>

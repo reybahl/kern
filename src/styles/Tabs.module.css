@@ -9,6 +9,7 @@
   overflow: auto;
   scrollbar-width: none;
 }
+
 .tab {
   display: flex;
   align-items: center;
@@ -20,12 +21,14 @@
   padding: 0 7px 0 12px;
   color: var(--ink-muted);
 }
+
 .tab button {
   height: 20px;
   font-size: 12px;
   padding: 3px;
   border-radius: 4px;
 }
+
 .tab button:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -35,25 +38,30 @@
   text-align: left;
   background: none;
 }
+
 .tab span {
   color: var(--accent);
   padding-left: 6px;
 }
+
 .tab button:last-child {
   opacity: 0;
 }
+
 .tab:hover button,
 .active button,
 .tab:focus-within button {
   opacity: 1;
 }
+
 .active {
   background: var(--bg-canvas);
   border-color: var(--border);
   color: var(--ink);
   font-weight: 520;
 }
-.active:after {
+
+.active::after {
   position: absolute;
   content: "";
   inset: 0 0 auto;

@@ -1,3 +1,4 @@
+import { required } from "./assert";
 export const themes = [
   {
     id: "warm-paper",
@@ -99,21 +100,24 @@ export function savedTheme() {
 export function paintTheme(choice: string) {
   const theme =
     themes.find((t) => t.id === choice) ??
-    themes.find(
-      (t) =>
-        t.id ===
-        (matchMedia("(prefers-color-scheme:dark)").matches
-          ? "carbon"
-          : "warm-paper"),
-    )!;
-  document.documentElement.dataset.theme = theme.id;
-  document.documentElement.dataset.scheme = theme.dark ? "dark" : "light";
+    required(
+      themes.find(
+        (t) =>
+          t.id ===
+          (matchMedia("(prefers-color-scheme:dark)").matches
+            ? "carbon"
+            : "warm-paper"),
+      ),
+      'themes.find(\n      (t) =>\n        t.id ===\n        (matchMedia("(prefers-color-scheme:dark)").matches\n          ? "carbon"\n          : "warm-paper"),\n    )',
+    );
+  document.documentElement.dataset["theme"] = theme.id;
+  document.documentElement.dataset["scheme"] = theme.dark ? "dark" : "light";
   return theme;
 }
 
 export function toggleTheme() {
   const now = themes.find(
-    (t) => t.id === document.documentElement.dataset.theme,
+    (t) => t.id === document.documentElement.dataset["theme"],
   );
   const dark = !now?.dark;
   const id = localStorage.getItem(dark ? "lastDark" : "lastLight");

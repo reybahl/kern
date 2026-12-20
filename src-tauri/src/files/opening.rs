@@ -560,7 +560,14 @@ pub async fn refresh(state: State<'_, Workspace>, root: PathBuf) -> Result<Vec<S
 #[tauri::command]
 pub fn inventory(state: State<'_, Workspace>) -> Result<serde_json::Value> {
     let reg = state.0.lock().map_err(err)?;
-    let views:Vec<_>=reg.watches.iter().map(|((p,deep),watch)|serde_json::json!({"path":p,"recursive":deep,"files":watch.allowed.lock().unwrap().len()})).collect();
+    let views = reg
+        .watches
+        .iter()
+        .map(|((path, deep), watch)| {
+            let count = watch.allowed.lock().map_err(err)?.len();
+            Ok(serde_json::json!({"path": path, "recursive": deep, "files": count}))
+        })
+        .collect::<Result<Vec<_>>>()?;
     Ok(
         serde_json::json!({"scans":reg.scans,"watches":views,"documents":reg.bound.len(),"tree":reg.folder}),
     )

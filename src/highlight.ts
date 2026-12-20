@@ -31,6 +31,16 @@ const aliases: Record<string, string> = {
 };
 
 import type { Block } from "./markdown";
+export interface HighlightRequest {
+  id: number;
+  code: string;
+  lang: string;
+  grammar?: string | undefined;
+}
+export interface HighlightResult {
+  id: number;
+  lines?: string[];
+}
 let worker: Worker | undefined,
   seq = 0;
 const cache = new WeakMap<Block, Promise<string[] | undefined>>();
@@ -62,7 +72,7 @@ export async function highlight(b: Block) {
   if (!Object.hasOwn(loaders, lang)) return;
   if (!worker) {
     worker = new HighlightWorker();
-    worker.onmessage = ({ data }) => {
+    worker.onmessage = ({ data }: MessageEvent<HighlightResult>) => {
       pending.get(data.id)?.(data.lines);
       pending.delete(data.id);
     };
@@ -75,13 +85,13 @@ export async function highlight(b: Block) {
     const grammar = loaded.has(lang)
       ? undefined
       : (await loaders[lang]()).default;
-    if (!worker || !pending.has(id)) return task;
+    if (!worker || !pending.has(id)) return await task;
     worker.postMessage({
       id,
-      code: b.code,
+      code: b.code ?? "",
       lang,
       grammar: loaded.has(lang) ? undefined : grammar,
-    });
+    } satisfies HighlightRequest);
     loaded.add(lang);
   } catch {
     pending.get(id)?.();

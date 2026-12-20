@@ -1,9 +1,10 @@
+import { required } from "./assert";
 // Shiki palettes are designed for their own backgrounds. Preserve the source
 // color when readable and move just the low-contrast shades toward ink.
 function rgb(hex: string) {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 }
-function luminance([r, g, b]: number[]) {
+function luminance([r = 0, g = 0, b = 0]: number[]) {
   function linear(c: number) {
     const n = c / 255;
     return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
@@ -20,7 +21,7 @@ export function readableOn(bg: string, dark: boolean) {
     if (known) return known;
     const opacity = hex.length === 9 ? parseInt(hex.slice(7), 16) / 255 : 1;
     const fg = rgb(hex).map((c, i) =>
-      Math.round(c * opacity + base[i] * (1 - opacity)),
+      Math.round(c * opacity + required(base[i], "base[i]") * (1 - opacity)),
     );
     const ratio = (t: number[]) => {
       const l = luminance(t);

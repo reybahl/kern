@@ -1,15 +1,16 @@
+import { required } from "./lib/assert";
 // Offsets use the same UTF-16 coordinates and LF line endings as textarea.
-export type Range = {
+export interface Range {
   start: number;
   end: number;
   direction: "forward" | "backward" | "none";
-};
-export type Replacement = {
+}
+export interface Replacement {
   from: number;
   to: number;
   value: string;
   selection: Range;
-};
+}
 export function selectionOf(field: HTMLTextAreaElement): Range {
   return {
     start: field.selectionStart,
@@ -88,8 +89,8 @@ export function format(
   };
   if (marks[id]) {
     let marker = marks[id];
-    const leading = picked.match(/^\s*/)?.[0].length ?? 0,
-      trailing = picked.match(/\s*$/)?.[0].length ?? 0;
+    const leading = /^\s*/.exec(picked)?.[0].length ?? 0,
+      trailing = /\s*$/.exec(picked)?.[0].length ?? 0;
     const start = picked.trim() ? a + leading : a,
       end = picked.trim() ? b - trailing : b,
       body = text.slice(start, end);
@@ -186,7 +187,7 @@ export function format(
   const prefix =
     /^(\s*)(#{1,6}[ \t]+|(?:[-+*]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|>\s?)?/;
   const parts = lines.map((s) => {
-    const [, indent, old = ""] = s.match(prefix)!;
+    const [, indent = "", old = ""] = required(prefix.exec(s), "line prefix");
     return { indent, old, body: s.slice(indent.length + old.length) };
   });
   let number = 1;
@@ -203,7 +204,7 @@ export function format(
       case "tasks":
         return "- [ ] ";
       case "toggleTask":
-        return /\[ \]/.test(old)
+        return old.includes("[ ]")
           ? old.replace("[ ]", "[x]")
           : /\[x\]/i.test(old)
             ? old.replace(/\[x\]/i, "[ ]")
@@ -224,11 +225,18 @@ export function format(
   );
   const output = parts.map(
     ({ indent, body }, i) =>
-      indent + (all && id !== "toggleTask" ? "" : rows[i]) + body,
+      indent +
+      (all && id !== "toggleTask" ? "" : required(rows[i], "formatted line")) +
+      body,
   );
   const value = output.join("\n");
   if (value === block) return;
-  const head = Math.max(left, a + output[0].length - lines[0].length);
+  const head = Math.max(
+    left,
+    a +
+      required(output[0], "output[0]").length -
+      required(lines[0], "lines[0]").length,
+  );
   return make(
     left,
     right,

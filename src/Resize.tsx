@@ -1,3 +1,4 @@
+import { required } from "./lib/assert";
 import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js";
 
 export function panelSize(
@@ -14,7 +15,11 @@ export function panelSize(
   const limit = (value: number) => Math.max(min(), Math.min(max(), value));
   const value = createMemo(() =>
     Math.round(
-      limit(preference() !== undefined ? preference()! * scale() : initial()),
+      limit(
+        preference() !== undefined
+          ? required(preference(), "preference()") * scale()
+          : initial(),
+      ),
     ),
   );
   function change(next: number) {
@@ -78,16 +83,18 @@ export function Resize(p: {
     drag = undefined;
     if (target.hasPointerCapture(id)) target.releasePointerCapture(id);
     window.removeEventListener("keydown", cancel, true);
-    delete document.documentElement.dataset.resizing;
+    delete document.documentElement.dataset["resizing"];
   }
-  onCleanup(() => finish(true));
+  onCleanup(() => {
+    finish(true);
+  });
   function move(e: PointerEvent) {
-    if (!drag || drag.id !== e.pointerId) return;
+    if (drag?.id !== e.pointerId) return;
     drag.delta = (drag.side === "bottom" ? e.clientY : e.clientX) - drag.start;
     if (!frame) frame = requestAnimationFrame(apply);
   }
   function start(e: PointerEvent) {
-    if (e.button !== 0 || drag || document.documentElement.dataset.resizing)
+    if (e.button !== 0 || drag || document.documentElement.dataset["resizing"])
       return;
     e.preventDefault();
     const target = e.currentTarget as HTMLElement;
@@ -103,7 +110,7 @@ export function Resize(p: {
       side: p.side,
       delta: 0,
     };
-    document.documentElement.dataset.resizing = axis();
+    document.documentElement.dataset["resizing"] = axis();
   }
   function key(e: KeyboardEvent) {
     if (e.key === "Escape" && drag) {
@@ -152,9 +159,15 @@ export function Resize(p: {
         move(e);
         finish();
       }}
-      onPointerCancel={() => finish(true)}
-      onLostPointerCapture={() => finish()}
-      onDblClick={() => p.panel.reset()}
+      onPointerCancel={() => {
+        finish(true);
+      }}
+      onLostPointerCapture={() => {
+        finish();
+      }}
+      onDblClick={() => {
+        p.panel.reset();
+      }}
       onKeyDown={key}
     />
   );

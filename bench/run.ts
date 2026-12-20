@@ -1,3 +1,5 @@
+import { required } from "../src/lib/assert";
+import { parseReport, type Report } from "./protocol";
 import { mkdtemp, rm, mkdir, copyFile, stat, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -45,7 +47,9 @@ function processes() {
     .slice(1)
     .map((line) => {
       const [pid, rss, time, ...rest] = line.trim().split(/\s+/);
-      const cpu = time.split(":").reduce((acc, n) => acc * 60 + Number(n), 0);
+      const cpu = required(time, "process CPU time")
+        .split(":")
+        .reduce((acc, n) => acc * 60 + Number(n), 0);
       return {
         pid: Number(pid),
         rss: Number(rss) / 1024,
@@ -69,7 +73,29 @@ const timeout = setTimeout(() => {
   proc.kill();
   console.error("Benchmark timed out");
 }, 120000);
-const raw: Record<string, any> = {};
+type Sample = ReturnType<typeof sample>;
+type SampledReport = Report & { sample: Sample };
+interface Raw {
+  [key: string]: SampledReport | number | boolean | string | undefined;
+  error?: string;
+  cold?: number;
+  main?: number;
+  builder?: number;
+  persisted?: boolean;
+  preserved?: boolean;
+  unchanged?: boolean;
+  ready?: SampledReport;
+  one?: SampledReport;
+  keys?: SampledReport;
+  twenty?: SampledReport;
+  stress?: SampledReport;
+  idle?: SampledReport;
+  end?: SampledReport;
+  done?: SampledReport;
+  checkbox?: SampledReport;
+  artifacts?: SampledReport;
+}
+const raw: Raw = {};
 function sample() {
   const ps = processes().filter(
     (p) =>
@@ -100,15 +126,16 @@ try {
       console.log(line);
       continue;
     }
-    const data = JSON.parse(line.slice(11));
+    const data = parseReport(line.slice(11));
     if (data.error) {
       raw.error = data.error;
       console.error(data.error);
       break;
     }
     if (data.stage === "ready") raw.cold = performance.now() - start;
-    raw[data.stage] = { ...data, sample: sample() };
-    console.log(data.stage, raw[data.stage].sample.total, "MiB");
+    const report = { ...data, sample: sample() };
+    raw[data.stage] = report;
+    console.log(data.stage, report.sample.total, "MiB");
     const target = join(folder, "plan-01.md");
     if (data.stage === "replace" || data.stage === "external") {
       const text =
@@ -127,21 +154,24 @@ try {
     }
     if (data.stage.startsWith("route-")) {
       const { name, content } = data;
-      if (content !== undefined) await Bun.write(join(folder, name), content);
-      const child = Bun.spawn([resolve(binary), name], {
+      const path = required(name, "route name");
+      if (content !== undefined) await Bun.write(join(folder, path), content);
+      const child = Bun.spawn([resolve(binary), path], {
         cwd: folder,
         env: { ...process.env, KERN_FIXTURE: folder },
         stdout: "ignore",
         stderr: "inherit",
       });
-      const guard = setTimeout(() => child.kill(), 4000);
+      const guard = setTimeout(() => {
+        child.kill();
+      }, 4000);
       const code = await child.exited;
       clearTimeout(guard);
       if (code !== 0) throw Error("Second invocation failed");
     }
     if (data.stage.startsWith("reload-")) {
-      const file = join(folder, data.name);
-      await Bun.write(file + ".tmp", data.content);
+      const file = join(folder, required(data.name, "reload name"));
+      await Bun.write(file + ".tmp", required(data.content, "reload content"));
       await rename(file + ".tmp", file);
     }
     const draft = join(folder, "Accidental draft.md");
@@ -186,60 +216,110 @@ if (verifyOnly) {
   console.log("Native checks passed");
   process.exit(0);
 }
+const sampleStages = [
+  "ready",
+  "one",
+  "keys",
+  "twenty",
+  "stress",
+  "idle",
+  "end",
+] as const;
+function sampled(stage: (typeof sampleStages)[number]): SampledReport {
+  return required(raw[stage], `benchmark stage ${stage}; keep Kern visible`);
+}
+const ready = sampled("ready"),
+  one = sampled("one"),
+  keys = sampled("keys"),
+  twenty = sampled("twenty"),
+  stress = sampled("stress"),
+  idleSample = sampled("idle"),
+  end = sampled("end");
 if (
-  !raw.stress ||
-  !raw.end?.sample.web ||
-  raw.end.sample.cpu < raw.idle.sample.cpu ||
-  !raw.ready.focus ||
-  !raw.one.sample.web
+  !end.sample.web ||
+  end.sample.cpu < idleSample.sample.cpu ||
+  !ready.focus ||
+  !one.sample.web
 )
   throw Error(
     "Missing samples. Keep Kern visible and inspect bench/results/ for the last completed stage.",
   );
 const pct = (x: number[], p: number) =>
-  x.toSorted((a, b) => a - b)[Math.ceil(p * x.length) - 1];
-const gaps = (x: number[]) => x.slice(1).map((n, i) => n - x[i]);
-const period = pct(gaps(raw.stress.frameTimes), 0.5);
+  required(
+    x.toSorted((a, b) => a - b)[Math.ceil(p * x.length) - 1],
+    "percentile sample",
+  );
+const gaps = (x: number[]) =>
+  x.slice(1).map((n, i) => n - required(x[i], "x[i]"));
+const period = pct(
+  gaps(required(stress.frameTimes, "frame-time samples")),
+  0.5,
+);
 function stats(times: number[]) {
   const intervals = gaps(times);
   return {
-    fps: (1000 * intervals.length) / (times.at(-1)! - times[0]),
+    fps:
+      (1000 * intervals.length) /
+      (required(times.at(-1), "times.at(-1)") - required(times[0], "times[0]")),
     drops: intervals.reduce(
       (s, n) => s + Math.max(0, Math.round(n / period) - 1),
       0,
     ),
   };
 }
-const scroll = stats(raw.stress.scroll),
-  resize = stats(raw.stress.resize);
+const scroll = stats(required(stress.scroll, "scroll samples")),
+  resize = stats(required(stress.resize, "resize samples"));
 const idle =
-  ((raw.end.sample.cpu - raw.idle.sample.cpu) * 100000) /
-  (raw.end.sample.time - raw.idle.sample.time);
-const peak = (key: string) =>
-  Math.max(
-    ...["ready", "one", "keys", "twenty", "stress", "idle", "end"]
-      .map((k) => raw[k])
-      .map((v) => v.sample[key]),
-  );
-const rows: Record<string, Record<string, string>> = {};
+  ((end.sample.cpu - idleSample.sample.cpu) * 100000) /
+  (end.sample.time - idleSample.sample.time);
+const peak = (key: "web" | "total") =>
+  Math.max(...sampleStages.map(sampled).map((v) => v.sample[key]));
+const rows: Record<string, { value: string; budget: string; result: string }> =
+  {};
 function metric(label: string, n: number, unit: string, max: number) {
+  if (!Number.isFinite(n)) throw new Error(`Invalid metric: ${label}`);
   rows[label] = {
     value: n.toFixed(2) + " " + unit,
     budget: max === 0 ? "0" : "< " + max,
     result: max === 0 ? (n === 0 ? "PASS" : "MISS") : n < max ? "PASS" : "MISS",
   };
 }
-metric("Cold process to cursor", raw.cold, "ms", 250);
-metric("Key to next rAF p50", pct(raw.keys.keys, 0.5), "ms", 8);
-metric("Key to next rAF p99", pct(raw.keys.keys, 0.99), "ms", 16);
-metric("Restore editor mean", raw.twenty.mean, "ms", 2);
-metric("Restore editor p50", pct(raw.twenty.restore, 0.5), "ms", 2);
-metric("Restore editor p99", pct(raw.twenty.restore, 0.99), "ms", 2);
+metric(
+  "Cold process to cursor",
+  required(raw.cold, "cold launch time"),
+  "ms",
+  250,
+);
+metric(
+  "Key to next rAF p50",
+  pct(required(keys.keys, "key samples"), 0.5),
+  "ms",
+  8,
+);
+metric(
+  "Key to next rAF p99",
+  pct(required(keys.keys, "key samples"), 0.99),
+  "ms",
+  16,
+);
+metric("Restore editor mean", required(twenty.mean, "restore mean"), "ms", 2);
+metric(
+  "Restore editor p50",
+  pct(required(twenty.restore, "restore samples"), 0.5),
+  "ms",
+  2,
+);
+metric(
+  "Restore editor p99",
+  pct(required(twenty.restore, "restore samples"), 0.99),
+  "ms",
+  2,
+);
 metric("Scroll " + scroll.fps.toFixed(1) + " fps", scroll.drops, "drops", 0);
 metric("Resize " + resize.fps.toFixed(1) + " fps", resize.drops, "drops", 0);
 metric("Idle CPU", idle, "%", 0.5);
-for (const stage of ["one", "twenty"])
-  metric("RSS " + stage + " file(s)", raw[stage].sample.total, "MiB", 100);
+for (const stage of ["one", "twenty"] as const)
+  metric("RSS " + stage + " file(s)", sampled(stage).sample.total, "MiB", 100);
 metric("Peak sampled WebContent", peak("web"), "MiB", 80);
 metric("Peak sampled total", peak("total"), "MiB", 100);
 metric(
@@ -252,8 +332,8 @@ console.table(rows);
 console.log("Startup phases (ms)", {
   spawnToRust: raw.main,
   builderReady: raw.builder,
-  page: raw.ready.pageMs,
-  frontend: raw.ready.appMs,
+  page: ready.pageMs,
+  frontend: ready.appMs,
 });
 console.log(
   "Refresh period",
@@ -261,12 +341,8 @@ console.log(
   "ms. Input uses synthetic keydown + actual text insertion to next rAF. Display scanout and Dock motion require external measurement.",
 );
 await Bun.write(results + "/table.json", JSON.stringify(rows, null, 2));
-if (raw.one.cards !== 35 || !raw.one.highlighted) {
-  console.error(
-    "Code card verification failed",
-    raw.one.cards,
-    raw.one.highlighted,
-  );
+if (one.cards !== 35 || !one.highlighted) {
+  console.error("Code card verification failed", one.cards, one.highlighted);
   process.exitCode = 1;
 }
 if (

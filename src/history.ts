@@ -1,6 +1,6 @@
 import type { Draft } from "./workspace";
 import type { Range, Replacement } from "./format";
-type Step = {
+interface Step {
   at: number;
   removed: string;
   inserted: string;
@@ -8,8 +8,11 @@ type Step = {
   after: Range;
   time: number;
   group: string;
-};
-type Stack = { past: Step[]; future: Step[] };
+}
+interface Stack {
+  past: Step[];
+  future: Step[];
+}
 const stacks = new WeakMap<Draft, Stack>();
 export function resetHistory(d: Draft) {
   stacks.delete(d);
@@ -74,7 +77,7 @@ export function record(
     });
     let size = 0;
     for (let i = stack.past.length - 1; i >= 0; i--) {
-      const s = stack.past[i];
+      const s = required(stack.past[i], "history entry");
       size += s.removed.length + s.inserted.length;
       if (
         stack.past.length - i > 150 ||
@@ -103,3 +106,4 @@ export function historyEdit(d: Draft, redo: boolean): Replacement | undefined {
     selection: redo ? s.after : s.before,
   };
 }
+import { required } from "./lib/assert";

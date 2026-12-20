@@ -1,3 +1,4 @@
+import { required } from "../lib/assert";
 import {
   createMemo,
   createSignal,
@@ -52,7 +53,13 @@ export default function Diff(p: { text: string; notice: (s: string) => void }) {
         n = Math.max(0, content.children.length - 1);
       else
         for (let i = 0; i < content.children.length; i++) {
-          if (content.children[i].getBoundingClientRect().top > top) break;
+          if (
+            required(
+              content.children[i],
+              "content.children[i]",
+            ).getBoundingClientRect().top > top
+          )
+            break;
           n = i;
         }
       if (n !== index()) {
@@ -103,7 +110,9 @@ export default function Diff(p: { text: string; notice: (s: string) => void }) {
                 <button
                   aria-current={i() === index() ? "location" : undefined}
                   title={s.file}
-                  onClick={() => jump(i())}
+                  onClick={() => {
+                    jump(i());
+                  }}
                 >
                   <span>
                     <bdi dir="ltr">{s.file.slice(split + 1)}</bdi>

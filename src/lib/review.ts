@@ -1,35 +1,34 @@
+import { errorMessage } from "./errors";
+import { required } from "./assert";
 import { invoke } from "@tauri-apps/api/core";
 import { createSignal, createEffect, on, batch, type Accessor } from "solid-js";
 import { isMarkdown, native, type Draft } from "../workspace";
 import { copy } from "../clipboard";
-export type Anchor = {
-  section: string;
-  quote: string;
-  sourceText?: string;
-  offset: number;
-  line: number;
-};
-export type Note = Anchor & { id: string; text: string; resolved: boolean };
+import { parseNotes, type Anchor, type Note } from "./notes";
+export { parseNotes, type Anchor, type Note } from "./notes";
 export function anchor(text: string, offset: number, quote = ""): Anchor {
   const start = text.lastIndexOf("\n", Math.max(0, offset - 1)) + 1;
   const before = text.slice(0, start);
-  const line = text.slice(start).split("\n", 1)[0].trim();
+  const line = required(
+    text.slice(start).split("\n", 1)[0],
+    'text.slice(start).split("\\n", 1)[0]',
+  ).trim();
   let section = "Document",
     fence = "";
   for (const value of (before + line).split("\n")) {
-    const mark = value.match(/^ {0,3}(`{3,}|~{3,})/);
+    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(value);
     if (mark) {
-      if (!fence) fence = mark[1];
+      if (!fence) fence = required(mark[1], "fence marker");
       else if (
-        mark[1].startsWith(fence) &&
-        !value.trim().slice(mark[1].length).trim()
+        required(mark[1], "mark[1]").startsWith(fence) &&
+        !value.trim().slice(required(mark[1], "mark[1]").length).trim()
       )
         fence = "";
       continue;
     }
     if (fence) continue;
-    const heading = value.match(/^ {0,3}#{1,6}[ \t]+(.+?)\s*#*\s*$/);
-    if (heading) section = heading[1];
+    const heading = /^ {0,3}#{1,6}[ \t]+(.+?)\s*#*\s*$/.exec(value);
+    if (heading) section = required(heading[1], "heading text");
   }
   return {
     offset,
@@ -70,7 +69,7 @@ export function sourceSlice(
     start = -1,
     end = -1;
   for (let n = 0; n < rendered.length && i < raw.length; n++) {
-    const ch = rendered[n];
+    const ch = required(rendered[n], "rendered character");
     const next = raw.indexOf(ch, i);
     if (next < 0) continue;
     if (n === offset) start = next;
@@ -82,6 +81,7 @@ export function sourceSlice(
   }
   if (start >= 0 && end > start && end - start < 2048)
     return { pos: start, value: raw.slice(start, end) };
+  return undefined;
 }
 export function locate(note: Anchor, text: string) {
   const quote = needle(note, text);
@@ -136,13 +136,17 @@ export function reviews(
   let raw: string | null = null,
     ticket = 0;
   let loading = Promise.resolve();
+  let loadError: unknown;
   const cache = new WeakMap<Draft, { notes: Note[]; raw: string | null }>();
   const unsent = new WeakMap<Draft, { anchor: Anchor; text: string }>();
   let active: Draft | undefined;
   createEffect(
     on(current, (d) => {
       if (active && composer())
-        unsent.set(active, { anchor: composer()!, text: body() });
+        unsent.set(active, {
+          anchor: required(composer(), "composer()"),
+          text: body(),
+        });
       active = d;
       const id = ++ticket;
       const draft = d && unsent.get(d);
@@ -152,8 +156,9 @@ export function reviews(
         setComposer(draft?.anchor);
         setShown(!!draft);
         raw = null;
+        loadError = undefined;
       });
-      if (!d || !d.root || !isMarkdown(d.name)) return;
+      if (!d?.root || !isMarkdown(d.name)) return;
       const existing = cache.get(d);
       if (existing) {
         raw = existing.raw;
@@ -164,23 +169,7 @@ export function reviews(
       }
       const render = (value: string | null) => {
         if (id !== ticket) return;
-        const data: Note[] = JSON.parse(value || "[]");
-        if (
-          !Array.isArray(data) ||
-          !data.every(
-            (n) =>
-              typeof n?.id === "string" &&
-              typeof n.text === "string" &&
-              typeof n.quote === "string" &&
-              (n.sourceText === undefined ||
-                typeof n.sourceText === "string") &&
-              typeof n.section === "string" &&
-              Number.isInteger(n.offset) &&
-              n.offset >= 0 &&
-              typeof n.resolved === "boolean",
-          )
-        )
-          throw Error("Invalid review notes");
+        const data = parseNotes(value || "[]");
         raw = value;
         cache.set(d, { notes: data, raw });
         setNotes(data);
@@ -192,7 +181,11 @@ export function reviews(
           : Promise.resolve(localStorage.getItem("review:" + d.name))
       )
         .then(render)
-        .catch((e) => notice(String(e)));
+        .catch((e: unknown) => {
+          if (id !== ticket) return;
+          loadError = e;
+          notice(String(e));
+        });
     }),
   );
   async function change(fn: (list: Note[]) => Note[]) {
@@ -203,6 +196,11 @@ export function reviews(
     try {
       await loading;
       if (id !== ticket) return false;
+      if (loadError !== undefined)
+        throw new Error(
+          "Comments could not be read. Reopen the tab after repairing the sidecar; existing comments were not modified.",
+          { cause: loadError },
+        );
       const next = fn(notes()),
         text = JSON.stringify(next, null, 2) + "\n";
       if (native)
@@ -222,7 +220,7 @@ export function reviews(
     } catch (e) {
       cache.delete(d);
       notice(
-        String(e) === "conflict"
+        errorMessage(e) === "conflict"
           ? "Comments changed on disk. Reopen the tab to refresh."
           : String(e),
       );
@@ -267,8 +265,10 @@ export function reviews(
   async function send() {
     const d = current();
     await loading;
-    if (!d || d !== current() || !open().length)
-      return notice("No open comments");
+    if (!d || d !== current() || !open().length) {
+      notice("No open comments");
+      return;
+    }
     try {
       await copy(feedback(d.name, open()));
       notice("Agent feedback copied");

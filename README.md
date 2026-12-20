@@ -53,7 +53,11 @@ Kern saves workspace and open document paths in `session-v2.json` in its app con
 
 ## Drafts, closing and recovery
 
-⌘N opens an empty buffer. Close it untouched and nothing appears on disk. In a folder the first edit, explicit save or rename creates the file. In file-only mode, ⌘S opens a destination picker. File renames preserve the extension and move the review notes. Closing a tab saves edits and keeps lightweight history for ⇧⌘T across folders in the session. A save failure, unresolved conflict or unfinished comment keeps the tab available.
+⌘N opens an empty buffer. Close it untouched and nothing appears on disk. In a folder the first edit, explicit save or rename creates the file. In file-only mode, ⌘S opens a destination picker. Closing an unsaved draft without a path gives you **Save** (Return), **Don’t Save** (⌘D) and **Cancel** (Escape). Cancelling the picker keeps the draft open. Discarded text cannot be reopened with ⇧⌘T.
+
+File renames preserve the extension and move the review notes. Closing a named tab saves edits and keeps lightweight history for ⇧⌘T across folders in the session. A save failure, unresolved conflict or unfinished comment keeps the tab available.
+
+**Drop images** into the Markdown editor in Write or Split. Kern copies PNG, JPEG, GIF, WebP and SVG files into an `assets` folder beside the note and inserts relative Markdown image links. Split and Read display the images. If the draft has no path, choose where to save it first. Undo removes the links and leaves the image files in place.
 
 **Delete a file** from the sidebar’s trash button, the ••• menu, ⇧⌘⌫ or the command palette. The confirmation opens on Cancel. Confirming saves any pending edits first. If the expected file has changed underneath Kern the move stops.
 
@@ -63,14 +67,14 @@ Recovery data is kept in the workspace’s `.kern/trash/` directory until restor
 
 ## Write and review
 
-| Format | Workspace |
-| --- | --- |
-| `.md` | Write, Split and Read. Check tasks, collapse `##` sections and jump from the outline. |
-| `.html`, `.svg` | Isolated live preview and editable Source. Local layout, inline CSS and embedded data images work offline. |
-| `.diff`, `.patch` | Unified diff cards and a changed-file list. Focus the list and use J/K or ↓/↑. |
-| `.csv` | Windowed rows, sticky header, quoted fields and right-aligned numbers. |
-| `.json` | Expand objects and arrays. Search keys and values, then copy a JSON value or its path. |
-| `mermaid` fences | Local diagrams with a Source toggle. Flowcharts, state, sequence, class and ER diagrams use the lightweight Beautiful Mermaid renderer. Unsupported diagrams can be read as source. |
+| Format            | Workspace                                                                                                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.md`             | Write, Split and Read. Check tasks, collapse `##` sections and jump from the outline.                                                                                               |
+| `.html`, `.svg`   | Isolated live preview and editable Source. Local layout, inline CSS and embedded data images work offline.                                                                          |
+| `.diff`, `.patch` | Unified diff cards and a changed-file list. Focus the list and use J/K or ↓/↑.                                                                                                      |
+| `.csv`            | Windowed rows, sticky header, quoted fields and right-aligned numbers.                                                                                                              |
+| `.json`           | Expand objects and arrays. Search keys and values, then copy a JSON value or its path.                                                                                              |
+| `mermaid` fences  | Local diagrams with a Source toggle. Flowcharts, state, sequence, class and ER diagrams use the lightweight Beautiful Mermaid renderer. Unsupported diagrams can be read as source. |
 
 **Review a plan.** Select text and choose Comment or press ⇧⌘M at the cursor or on a reading block. Save with ⌘Return. Click the quotation to jump back, or fold, resolve, reopen and delete notes in the margin. The feedback pill and **Copy Comments as Agent Feedback** in ⌘K copy only unresolved notes, in source order, with the relative file path, section and quotation.
 
@@ -82,18 +86,18 @@ Reviews live in `.kern/comments/<sha256-of-relative-path>.json` under the origin
 
 Choose the theme name at the bottom of the sidebar or **Switch Theme** in ⌘K. Arrow keys preview the entire workspace, Return commits and Escape restores the saved choice. System follows macOS and switches between Warm Paper and Carbon Black. ⇧⌘D remembers your last explicit light and dark choices. Carbon Black uses `#000000` across the canvas, file sidebar and chrome with cool syntax and mint highlights.
 
-| Theme | Appearance | Shiki |
-| --- | --- | --- |
-| Warm Paper | Light ivory | vitesse-light |
-| Deep Ink | Dark charcoal | vesper |
-| Solar Cream | Light sepia | solarized-light |
-| Nord | Dark slate | nord |
-| Tokyo Night | Dark indigo | tokyo-night |
-| Catppuccin Latte | Light lavender | catppuccin-latte |
-| Carbon Black | True black | poimandres |
-| Pine | Dark forest green | everforest-dark |
-| Porcelain | Cool white | github-light-default |
-| Rosé Pine | Dark violet | rose-pine |
+| Theme            | Appearance        | Shiki                |
+| ---------------- | ----------------- | -------------------- |
+| Warm Paper       | Light ivory       | vitesse-light        |
+| Deep Ink         | Dark charcoal     | vesper               |
+| Solar Cream      | Light sepia       | solarized-light      |
+| Nord             | Dark slate        | nord                 |
+| Tokyo Night      | Dark indigo       | tokyo-night          |
+| Catppuccin Latte | Light lavender    | catppuccin-latte     |
+| Carbon Black     | True black        | poimandres           |
+| Pine             | Dark forest green | everforest-dark      |
+| Porcelain        | Cool white        | github-light-default |
+| Rosé Pine        | Dark violet       | rose-pine            |
 
 ## Adjust the layout
 
@@ -103,47 +107,47 @@ Double-click a divider or focus it and press Return to reset it. Escape cancels 
 
 ## Keyboard
 
-| Shortcut | Action |
-| --- | --- |
-| ⌘K / ⌘P | Search commands and files / quick open |
-| ⌘O / ⌥⌘O | Open file / folder |
-| ⌘N / ⇧⌘N | New draft / choose War Story Post, RFC / Plan or Technical Note |
-| ⌘S / ⇧⌘R | Save / rename current file |
-| ⌘W / ⇧⌘T | Close active tab / reopen the last closed tab |
-| ⇧⌘⌫ | Confirm deletion of the current file |
-| ⇧⌘[ / ⇧⌘] | Previous / next tab |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
-| ⌘\\ | Toggle sidebar |
-| ⌘E | Cycle Write, Split and Read or switch Preview and Source |
-| ⇧⌘O | Toggle the outline. Use ↑, ↓ and Return to jump |
-| ⇧⌘F / ⇧⌘D | Toggle focus / switch between light and dark defaults |
-| ⇧⌘M | Add a review comment |
-| ⌘Return / Escape | Save / cancel the comment |
-| ⇧⌘C | Choose Rich Text, HTML or Markdown. Other formats copy source |
-| ⌘, / ⌘/ | Preferences / shortcut reference |
-| Tab / ⇧Tab | Indent / outdent lines in the editor |
-| ⌥↑ / ⌥↓ | Move current line or selected lines |
-| Return | Continue a list or exit an empty list item |
-| Tab, Space, Return | Navigate reader controls, check tasks and collapse sections |
-| ← / → | Adjust the focused split divider |
-| J / K | Next / previous file in a focused diff |
-| ↑ / ↓, Return, Escape | Navigate, choose and dismiss palette items |
+| Shortcut                  | Action                                                          |
+| ------------------------- | --------------------------------------------------------------- |
+| ⌘K / ⌘P                   | Search commands and files / quick open                          |
+| ⌘O / ⌥⌘O                  | Open file / folder                                              |
+| ⌘N / ⇧⌘N                  | New draft / choose War Story Post, RFC / Plan or Technical Note |
+| ⌘S / ⇧⌘R                  | Save / rename current file                                      |
+| ⌘W / ⇧⌘T                  | Close active tab / reopen the last closed tab                   |
+| ⇧⌘⌫                       | Confirm deletion of the current file                            |
+| ⇧⌘[ / ⇧⌘]                 | Previous / next tab                                             |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab                                             |
+| ⌘\\                       | Toggle sidebar                                                  |
+| ⌘E                        | Cycle Write, Split and Read or switch Preview and Source        |
+| ⇧⌘O                       | Toggle the outline. Use ↑, ↓ and Return to jump                 |
+| ⇧⌘F / ⇧⌘D                 | Toggle focus / switch between light and dark defaults           |
+| ⇧⌘M                       | Add a review comment                                            |
+| ⌘Return / Escape          | Save / cancel the comment                                       |
+| ⇧⌘C                       | Choose Rich Text, HTML or Markdown. Other formats copy source   |
+| ⌘, / ⌘/                   | Preferences / shortcut reference                                |
+| Tab / ⇧Tab                | Indent / outdent lines in the editor                            |
+| ⌥↑ / ⌥↓                   | Move current line or selected lines                             |
+| Return                    | Continue a list or exit an empty list item                      |
+| Tab, Space, Return        | Navigate reader controls, check tasks and collapse sections     |
+| ← / →                     | Adjust the focused split divider                                |
+| J / K                     | Next / previous file in a focused diff                          |
+| ↑ / ↓, Return, Escape     | Navigate, choose and dismiss palette items                      |
 
 ### Editor shortcuts
 
 These work in Write and in the source pane of Split. Select text to wrap or unwrap it. With an empty selection, insert paired delimiters and type between them. Press the same shortcut at the closing delimiter to continue writing outside the emphasis. Undo and redo belong to each open file. Loading an external revision resets that file’s history.
 
-| Shortcut | Action |
-| --- | --- |
-| ⌘Z / ⇧⌘Z | Undo / redo (also Ctrl+Y) |
-| ⌘B / ⌘I / ⇧⌘X | Bold / italic / strikethrough |
-| ⇧⌘K | Insert a link and select its destination |
-| ⇧⌘E / ⌥⌘C | Inline code / fenced code block |
-| ⌘1–6 / ⌘0 | Heading level / paragraph |
-| ⇧⌘7 / ⇧⌘8 / ⇧⌘9 | Numbered, bulleted or task list |
-| ⇧⌘Return | Toggle task completion |
-| ⇧⌘. | Block quote |
-| ⌘D | Duplicate current or selected lines |
+| Shortcut        | Action                                   |
+| --------------- | ---------------------------------------- |
+| ⌘Z / ⇧⌘Z        | Undo / redo (also Ctrl+Y)                |
+| ⌘B / ⌘I / ⇧⌘X   | Bold / italic / strikethrough            |
+| ⇧⌘K             | Insert a link and select its destination |
+| ⇧⌘E / ⌥⌘C       | Inline code / fenced code block          |
+| ⌘1–6 / ⌘0       | Heading level / paragraph                |
+| ⇧⌘7 / ⇧⌘8 / ⇧⌘9 | Numbered, bulleted or task list          |
+| ⇧⌘Return        | Toggle task completion                   |
+| ⇧⌘.             | Block quote                              |
+| ⌘D              | Duplicate current or selected lines      |
 
 ## Implementation
 
@@ -153,6 +157,37 @@ These work in Write and in the source pane of Split. Select text to wrap or unwr
 - HTML and SVG are sanitized and double-buffered in an opaque `sandbox="allow-scripts"` frame. A restrictive CSP admits only Kern’s hash-pinned helper for scroll restoration and a small set of keyboard navigation shortcuts. Artifact scripts, external resources, navigation links, forms, filesystem access and application commands are unavailable. Use Source for JavaScript-dependent artifacts.
 
 ## Verification
+
+The required code-quality gate is `bun run checks`. It runs formatting checks,
+zero-warning type-aware ESLint (including Solid reactivity), Stylelint, strict
+TypeScript across application code, the preview helper, tests, tooling and
+benchmarks, unit tests, Rust formatting, Clippy for all targets/features, Rust
+tests and a production build. CI runs this same command on macOS. Browser and
+native integration suites below remain separate from the noninteractive gate.
+
+```sh
+bun run format       # format source and regenerate CSS types / preview CSP hashes
+bun run lint:fix     # apply safe lint fixes; remaining errors still fail
+bun run typecheck   # includes a stale CSS-module declaration check
+bun run checks      # required before shipping
+```
+
+TypeScript additionally checks unchecked indexing, exact optional properties,
+implicit returns, unused code and import boundaries. Unsafe `any` flow, missing
+promise handling and non-null assertions fail linting. Intentional numeric
+labels and empty-string fallbacks are allowed; mutable Solid/DOM state is not
+treated as immutable by the unnecessary-condition rule. Stylelint checks CSS
+correctness and duplicate selectors without forcing unrelated components into
+a global specificity order. Generated output, notebook content and local
+`.kern/` metadata are excluded from source formatting. Native benchmark helpers
+compile with warnings treated as errors.
+
+`src/main.tsx` only mounts the application. `App.tsx` owns workspace orchestration;
+`DocumentBlock.tsx` owns keyed Markdown block rendering and `FileDialogs.tsx`
+owns file-lifecycle dialogs. Pure data validation
+lives in `src/lib/notes.ts`, `src/lib/json.ts` and `src/viewers/messages.ts`, away
+from reactive state and platform I/O. The sandbox helper remains a standalone
+JavaScript asset, with strict JSDoc typechecking and synchronized hash-pinned CSPs.
 
 ```sh
 bun run test
@@ -175,18 +210,18 @@ The macOS `check:native` command uses its own application identity and disposabl
 
 Observed on the UX release at a 60 Hz callback cadence. The benchmark exits nonzero because some budgets remain unmet.
 
-| Measurement | Observed | Budget |
-| --- | ---: | ---: |
-| Process launch to editor focus | 668.44 ms | <250 ms |
-| Keydown to next frame callback, p50 / p99 | 4 / 15 ms | <8 / <16 ms |
-| Cached tab restore, mean / p99 | 0.25 / 3 ms | <2 ms |
-| Scroll | 60.0 fps, 0 drops | 0 drops |
-| Split divider resize | 60.0 fps, 1 inferred drop | 0 drops |
-| Idle CPU, process group | 5.00% | <0.5% |
-| Total RSS, 1 / 20 tabs | 255.06 / 270.78 MiB | <100 MiB |
-| Peak sampled WebContent RSS | 139.27 MiB | <80 MiB |
-| Peak sampled total RSS | 317.03 MiB | <100 MiB |
-| Release executable | 5.86 MB | <15 MB |
+| Measurement                               |                  Observed |      Budget |
+| ----------------------------------------- | ------------------------: | ----------: |
+| Process launch to editor focus            |                 668.44 ms |     <250 ms |
+| Keydown to next frame callback, p50 / p99 |                 4 / 15 ms | <8 / <16 ms |
+| Cached tab restore, mean / p99            |               0.25 / 3 ms |       <2 ms |
+| Scroll                                    |         60.0 fps, 0 drops |     0 drops |
+| Split divider resize                      | 60.0 fps, 1 inferred drop |     0 drops |
+| Idle CPU, process group                   |                     5.00% |       <0.5% |
+| Total RSS, 1 / 20 tabs                    |       255.06 / 270.78 MiB |    <100 MiB |
+| Peak sampled WebContent RSS               |                139.27 MiB |     <80 MiB |
+| Peak sampled total RSS                    |                317.03 MiB |    <100 MiB |
+| Release executable                        |                   5.86 MB |      <15 MB |
 
 Cold and forwarded file launches, duplicate-tab prevention, fresh buffers, directory routing and the review lifecycle passed. Native deletion tests used a disposable folder and verified that cancelling preserved the file and restoring brought back its last edit and saved comment. The Markdown anchor moved 0 px after replacement. Checkbox writes, dirty-buffer conflicts and live replacements of HTML, SVG, CSV, JSON, diff and patch documents passed the native checks.
 

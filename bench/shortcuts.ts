@@ -24,11 +24,11 @@ try {
   const text = () => field.inputValue();
   const select = async (a: number, b: number) =>
     field.evaluate(
-      (el: HTMLTextAreaElement, [a, b]) => {
+      (el: HTMLTextAreaElement, [a, b]: [number, number]) => {
         el.focus();
         el.setSelectionRange(a, b, "backward");
       },
-      [a, b],
+      [a, b] as [number, number],
     );
   const selected = () =>
     field.evaluate((el: HTMLTextAreaElement) =>
@@ -47,7 +47,7 @@ try {
     ["Shift+Period", "> Alpha beta"],
     ["Alt+c", "```\nAlpha beta\n```"],
     ["d", "Alpha beta\nAlpha beta"],
-  ]) {
+  ] as const) {
     await select(0, 5);
     await press(key);
     assert.equal(await text(), value, key);

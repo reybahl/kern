@@ -1,3 +1,4 @@
+import { required } from "../src/lib/assert";
 import { chromium, type Locator } from "playwright-core";
 import { strict as assert } from "node:assert";
 import { preview } from "vite";
@@ -62,8 +63,8 @@ async function shot(name: string) {
 async function drag(handle: Locator, delta: number, horizontal = false) {
   const box = await handle.boundingBox();
   assert.ok(box);
-  const x = box!.x + box!.width / 2,
-    y = box!.y + box!.height / 2;
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(
@@ -135,7 +136,9 @@ try {
   const heading = page.locator("article h2").nth(30);
   const top = async () =>
     heading.evaluate((el) => el.getBoundingClientRect().top);
-  await heading.evaluate((el) => el.scrollIntoView());
+  await heading.evaluate((el) => {
+    el.scrollIntoView();
+  });
   await wait(250);
   const start = await top();
   await drag(files, 136);
@@ -245,9 +248,12 @@ try {
     .evaluate((el) => (el.scrollTop = el.scrollHeight));
   await wait();
   assert.match(
-    (await page
-      .locator("[aria-label='Changed files'] [aria-current]")
-      .getAttribute("title"))!,
+    required(
+      await page
+        .locator("[aria-label='Changed files'] [aria-current]")
+        .getAttribute("title"),
+      '(await page\n      .locator("[aria-label=\'Changed files\'] [aria-current]")\n      .getAttribute("title"))',
+    ),
     /file7/,
   );
   await shot("diff");
@@ -267,7 +273,9 @@ try {
   assert.deepEqual(issues, []);
   console.log("PASS empty state after last tab and Split");
   for (const theme of themes) {
-    await page.evaluate((t) => localStorage.setItem("theme", t), theme.id);
+    await page.evaluate((t) => {
+      localStorage.setItem("theme", t);
+    }, theme.id);
     await page.evaluate(() => {
       localStorage.setItem("mode", "Read");
       localStorage.setItem("last:Notebook", "Articles/Retry strategies.md");
@@ -279,20 +287,37 @@ try {
       const rgb = (s: string) =>
         s.startsWith("color(srgb")
           ? s.split(" ").slice(1).map(parseFloat)
-          : s
-              .split("(")[1]
+          : (
+              s.split("(")[1] ??
+              (() => {
+                throw new Error("Missing " + 's\n              .split("(")[1]');
+              })()
+            )
               .split(",")
               .map((n) => parseFloat(n) / 255);
       const lum = (s: string) =>
         rgb(s)
           .slice(0, 3)
           .map((v) => (v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-          .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0.05);
-      const card = document.querySelector("figure")!,
+          .reduce(
+            (a, v, i) =>
+              a +
+              v *
+                ([0.2126, 0.7152, 0.0722][i] ??
+                  (() => {
+                    throw new Error("Missing " + "[0.2126, 0.7152, 0.0722][i]");
+                  })()),
+            0.05,
+          );
+      const card =
+          document.querySelector("figure") ??
+          (() => {
+            throw new Error("Missing " + 'document.querySelector("figure")');
+          })(),
         bg = lum(getComputedStyle(card).backgroundColor);
       return Math.min(
         ...[...card.querySelectorAll("code [data-syntax] span")]
-          .filter((el) => el.textContent!.trim())
+          .filter((el) => el.textContent.trim())
           .map((el) => {
             const fg = lum(getComputedStyle(el).color);
             return Math.max(fg, bg) / Math.min(fg, bg);

@@ -104,6 +104,7 @@ try {
   await page.getByText("Rich Text copied").waitFor({ timeout: 2000 });
   const rich = await page.evaluate(async () => {
     const [item] = await navigator.clipboard.read();
+    if (!item) throw new Error("Missing clipboard item");
     return item.types;
   });
   assert.ok(rich.includes("text/html"));

@@ -1,7 +1,34 @@
+import { required } from "./lib/assert";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-export type Deleted = { root?: string; id: string; name: string; time: number };
+import { isFiniteNumber, isRecord, parseJson } from "./lib/json";
+export interface Deleted {
+  root?: string;
+  id: string;
+  name: string;
+  time: number;
+}
 type Stored = Deleted & { text: string; comments: string | null };
 const prefix = "trash:";
+function parseStored(raw: string): Stored {
+  const value = parseJson(raw);
+  if (
+    !isRecord(value) ||
+    typeof value["id"] !== "string" ||
+    typeof value["name"] !== "string" ||
+    !isFiniteNumber(value["time"]) ||
+    typeof value["text"] !== "string" ||
+    (value["comments"] !== null && typeof value["comments"] !== "string")
+  ) {
+    throw new Error("Invalid Trash recovery data; no files were changed.");
+  }
+  return {
+    id: value["id"],
+    name: value["name"],
+    time: value["time"],
+    text: value["text"],
+    comments: value["comments"],
+  };
+}
 export async function archive(
   root: string,
   name: string,
@@ -9,7 +36,7 @@ export async function archive(
   actual?: string,
 ): Promise<Deleted> {
   if (isTauri()) return invoke("trash_file", { root, name, expected });
-  if (actual !== expected) throw "conflict";
+  if (actual !== expected) throw new Error("conflict");
   const item: Stored = {
     id: crypto.randomUUID(),
     name,
@@ -28,14 +55,16 @@ export async function deleted(root: string): Promise<Deleted[]> {
   if (isTauri()) return invoke("trash_entries", { root });
   return Object.keys(localStorage)
     .filter((key) => key.startsWith(prefix))
-    .map((key) => JSON.parse(localStorage.getItem(key)!))
+    .map((key) =>
+      parseStored(required(localStorage.getItem(key), "Trash entry")),
+    )
     .sort((a, b) => b.time - a.time);
 }
 export async function restore(root: string, id: string): Promise<string> {
   if (isTauri()) return invoke("restore_file", { root, id });
   const raw = localStorage.getItem(prefix + id);
   if (!raw) throw Error("This file is no longer in Trash.");
-  const { name, text, comments }: Stored = JSON.parse(raw);
+  const { name, text, comments } = parseStored(raw);
   if (
     localStorage.getItem("md:" + name) !== null ||
     localStorage.getItem("review:" + name) !== null

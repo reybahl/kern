@@ -1,3 +1,4 @@
+import { required } from "../src/lib/assert";
 import { expect, test } from "bun:test";
 import { format } from "../src/format";
 import { record, historyEdit } from "../src/history";
@@ -8,7 +9,10 @@ const sel = (start: number, end = start) => ({
   direction: "backward" as const,
 });
 function transform(action: string, body: string, start = 0, end = body.length) {
-  const edit = format(action, body, sel(start, end))!;
+  const edit = required(
+    format(action, body, sel(start, end)),
+    "format(action, body, sel(start, end))",
+  );
   return {
     text: body.slice(0, edit.from) + edit.value + body.slice(edit.to),
     ...edit.selection,

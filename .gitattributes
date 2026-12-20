@@ -1,0 +1,2 @@
+# Preserve typed-css-modules output verbatim and collapse it in PR diffs.
+*.css.d.ts linguist-generated=true whitespace=-blank-at-eof

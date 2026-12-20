@@ -8,24 +8,24 @@
   cursor: col-resize;
   touch-action: none;
   user-select: none;
-  -webkit-user-select: none;
 }
+
 .resize[data-side="left"] {
   right: -5px;
 }
+
 .resize[data-side="right"] {
   left: -5px;
 }
+
 .resize[data-side="bottom"] {
-  left: 0;
-  right: 0;
-  bottom: auto;
-  top: -5px;
+  inset: -5px 0 auto;
   width: auto;
   height: 9px;
   cursor: row-resize;
 }
-.resize:before {
+
+.resize::before {
   content: "";
   display: block;
   position: absolute;
@@ -34,29 +34,35 @@
   background: var(--accent);
   transition: opacity 100ms var(--ease);
 }
-.resize[data-side="bottom"]:before {
+
+.resize[data-side="bottom"]::before {
   inset: 3.5px 0;
 }
-.resize:hover:before {
+
+.resize:hover::before {
   opacity: 0.46;
   transition-delay: 110ms;
 }
-.resize:focus-visible:before,
-.resize:active:before {
+
+.resize:focus-visible::before,
+.resize:active::before {
   opacity: 0.88;
   transition-delay: 0s;
 }
+
 html[data-resizing] * {
   user-select: none !important;
-  -webkit-user-select: none !important;
   cursor: col-resize !important;
 }
+
 html[data-resizing="horizontal"] * {
   cursor: row-resize !important;
 }
+
 html[data-resizing] iframe {
   pointer-events: none;
 }
+
 .divider.resize {
   position: relative;
   inset: auto;
@@ -64,11 +70,13 @@ html[data-resizing] iframe {
   background: var(--border);
   flex: none;
 }
-.divider.resize:after {
+
+.divider.resize::after {
   content: "";
   position: absolute;
   inset: 0 -5px;
 }
-.divider.resize:before {
+
+.divider.resize::before {
   inset: 0 -0.5px;
 }

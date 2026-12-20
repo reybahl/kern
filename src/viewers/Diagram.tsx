@@ -7,7 +7,10 @@ export default function Diagram(p: { code: string }) {
   let host!: HTMLDivElement;
   const [source, setSource] = createSignal(false),
     [error, setError] = createSignal("");
-  onMount(async () => {
+  onMount(() => {
+    void draw();
+  });
+  async function draw() {
     try {
       const svg = (
         await renderMermaid(p.code, {
@@ -34,7 +37,7 @@ export default function Diagram(p: { code: string }) {
       setError("Diagram unavailable");
       setSource(true);
     }
-  });
+  }
   return (
     <figure class={css.diagram}>
       <figcaption>

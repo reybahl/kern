@@ -97,13 +97,13 @@ fn list(dir: &Path) -> Result<Vec<String>> {
     Ok(files)
 }
 
-fn atomic(path: &Path, expected: Option<&str>, text: &str) -> Result<()> {
+fn atomic(path: &Path, expected: Option<&str>, content: impl AsRef<[u8]>) -> Result<()> {
     let dir = path.parent().ok_or("Missing parent folder")?;
     let mut f = tempfile::Builder::new()
         .prefix(".kern-")
         .tempfile_in(dir)
         .map_err(err)?;
-    f.write_all(text.as_bytes()).map_err(err)?;
+    f.write_all(content.as_ref()).map_err(err)?;
     if let Ok(m) = fs::metadata(path) {
         f.as_file().set_permissions(m.permissions()).map_err(err)?;
     }
@@ -133,6 +133,17 @@ fn atomic(path: &Path, expected: Option<&str>, text: &str) -> Result<()> {
 pub async fn read(state: State<'_, Workspace>, root: String, name: String) -> Result<String> {
     fs::read_to_string(state.document(&root, &name)?).map_err(err)
 }
+fn supported_image(p: &Path) -> bool {
+    let ext = p
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_lowercase();
+    matches!(
+        ext.as_str(),
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg"
+    )
+}
 #[tauri::command]
 pub async fn image(
     state: State<'_, Workspace>,
@@ -140,19 +151,57 @@ pub async fn image(
     name: String,
 ) -> Result<tauri::ipc::Response> {
     let p = local_path(&state.path(&root)?, &name)?;
-    let ext = p
-        .extension()
-        .and_then(|s| s.to_str())
-        .unwrap_or_default()
-        .to_lowercase();
-    if !matches!(
-        ext.as_str(),
-        "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg"
-    ) || !p.is_file()
-    {
+    if !supported_image(&p) || !p.is_file() {
         return Err("Choose a local image".into());
     }
     Ok(tauri::ipc::Response::new(fs::read(p).map_err(err)?))
+}
+fn write_image(document: &Path, filename: &str, data: &[u8]) -> Result<()> {
+    let leaf = Path::new(filename);
+    if !document
+        .extension()
+        .is_some_and(|s| s.eq_ignore_ascii_case("md"))
+        || leaf.file_name() != Some(leaf.as_os_str())
+        || !supported_image(leaf)
+        || data.is_empty()
+    {
+        return Err("Choose an image for a Markdown file".into());
+    }
+    let dir = local_path(document.parent().ok_or("Missing parent folder")?, "assets")?;
+    let dest = local_path(&dir, filename)?;
+    fs::create_dir_all(&dir).map_err(err)?;
+    if dest.is_file()
+        && fs::metadata(&dest).map_err(err)?.len() == data.len() as u64
+        && fs::read(&dest).map_err(err)? == data
+    {
+        return Ok(());
+    }
+    atomic(&dest, None, data).map_err(|e| {
+        if e == "conflict" {
+            "An image with this name already exists".into()
+        } else {
+            e
+        }
+    })
+}
+#[tauri::command]
+pub async fn store_image(
+    state: State<'_, Workspace>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<()> {
+    // Keep the file bytes binary. Only the path headers need URL decoding.
+    let header = |key: &str| -> Result<String> {
+        let value = request.headers().get(key).ok_or("Missing image metadata")?;
+        percent_encoding::percent_decode(value.as_bytes())
+            .decode_utf8()
+            .map(|s| s.into_owned())
+            .map_err(err)
+    };
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("Missing image data".into());
+    };
+    let doc = state.document(&header("x-root")?, &header("x-document")?)?;
+    write_image(&doc, &header("x-image")?, data)
 }
 #[tauri::command]
 pub async fn save(
@@ -329,6 +378,32 @@ mod tests {
             prev = Some(json);
         }
         assert_eq!(list(dir.path()).unwrap(), vec!["plan.md"]);
+    }
+    #[test]
+    fn dropped_images_are_local_and_never_overwrite() {
+        let tmp = tempfile::tempdir().unwrap();
+        let folder = tmp.path().join("notes");
+        fs::create_dir(&folder).unwrap();
+        let doc = folder.join("note.md");
+        let data = b"\x89PNG\0\xff";
+        write_image(&doc, "photo.png", data).unwrap();
+        write_image(&doc, "photo.png", data).unwrap();
+        assert!(write_image(&doc, "photo.png", b"different").is_err());
+        assert_eq!(fs::read(folder.join("assets/photo.png")).unwrap(), data);
+        for name in [
+            "../photo.png",
+            "/photo.png",
+            ".hidden.png",
+            "a.md",
+            "nested/a.jpg",
+        ] {
+            assert!(write_image(&doc, name, data).is_err());
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&folder, tmp.path().join("assets")).unwrap();
+            assert!(write_image(&tmp.path().join("other.md"), "photo.png", data).is_err());
+        }
     }
     #[test]
     fn safe_writes() {

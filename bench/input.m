@@ -28,10 +28,11 @@ int kern_input(void *ptr,int kind,double x,double y,int dx,int dy) {
  if(kind==3){
    [window setContentSize:NSMakeSize(dx,dy)];return 1;
  }
- if(kind>=10&&kind<=13){
-    NSString *chars=kind==10?@"b":kind==13?@"i":kind==12?@"Z":@"z";
+ if(kind>=10&&kind<=15){
+    NSString *chars=@[@"b",@"z",@"Z",@"i",@"w",@"d"][kind-10];
+    const unsigned short codes[]={11,6,6,34,13,2};
     NSEventModifierFlags modifiers=NSEventModifierFlagCommand|(kind==12?NSEventModifierFlagShift:0);
-    NSEvent *key=[NSEvent keyEventWithType:NSEventTypeKeyDown location:point modifierFlags:modifiers timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:window.windowNumber context:nil characters:chars charactersIgnoringModifiers:chars isARepeat:NO keyCode:kind==10?11:kind==13?34:6];
+    NSEvent *key=[NSEvent keyEventWithType:NSEventTypeKeyDown location:point modifierFlags:modifiers timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:window.windowNumber context:nil characters:chars charactersIgnoringModifiers:chars isARepeat:NO keyCode:codes[kind-10]];
     BOOL menu=[NSApp.mainMenu performKeyEquivalent:key];if(!menu)[window sendEvent:key];printf("KERN_KEY %d menu=%d\n",kind,menu);fflush(stdout);
     return 1;
  }

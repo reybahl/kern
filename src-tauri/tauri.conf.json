@@ -24,7 +24,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self' 'sha256-Ei2dENYYgn8HaTeLnXg8Mtt/TN19lE5WjMQU98bJZQY='; frame-src 'self' about:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'"
+      "csp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self' 'sha256-jgtD996dywDhJeh1ghhmmjZa2bdFBerj2wetBI4/5/A='; frame-src 'self' about:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'"
     }
   },
   "bundle": {

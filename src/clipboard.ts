@@ -3,7 +3,7 @@ import { native } from "./workspace";
 import { publish, type DocumentView } from "./markdown";
 export type Format = "Rich Text" | "HTML" | "Markdown";
 export function copy(text: string, html?: string) {
-  if (native) return invoke<void>("clipboard", { text, html });
+  if (native) return invoke<undefined>("clipboard", { text, html });
   if (!html) return navigator.clipboard.writeText(text);
   return navigator.clipboard.write([
     new ClipboardItem({

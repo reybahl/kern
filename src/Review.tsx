@@ -1,5 +1,5 @@
 import { Resize, type Panel } from "./Resize";
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createSignal, untrack } from "solid-js";
 import {
   ChevronDown,
   Check,
@@ -17,7 +17,7 @@ export default function Review(p: {
   jump: (n: Anchor) => void;
   add: () => void;
 }) {
-  const r = p.model;
+  const r = untrack(() => p.model);
   return (
     <aside
       class="review"
@@ -31,7 +31,12 @@ export default function Review(p: {
       />
       <header>
         Review <span>{r.open().length} open</span>
-        <button title="Add comment" onClick={p.add}>
+        <button
+          title="Add comment"
+          onClick={() => {
+            p.add();
+          }}
+        >
           <MessageSquarePlus size={15} />
         </button>
         <button title="Hide comments" onClick={() => r.setShown(false)}>
@@ -92,7 +97,9 @@ export default function Review(p: {
                   <button
                     class="quote"
                     title="Jump to text"
-                    onClick={() => p.jump(note)}
+                    onClick={() => {
+                      p.jump(note);
+                    }}
                   >
                     {note.quote || "Line " + note.line}
                   </button>

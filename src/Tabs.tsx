@@ -1,4 +1,11 @@
-import { createSelector, createEffect, For, Show, onCleanup } from "solid-js";
+import {
+  createSelector,
+  createEffect,
+  For,
+  Show,
+  onCleanup,
+  untrack,
+} from "solid-js";
 import { X } from "lucide-solid";
 import type { Draft, workspace } from "./workspace";
 
@@ -8,11 +15,13 @@ export function Tabs(p: {
   close: (d: Draft) => void;
   focus: () => void;
 }) {
-  const ws = p.ws,
+  const ws = untrack(() => p.ws),
     selected = createSelector(ws.current);
   let bar!: HTMLElement,
     frame = 0;
-  onCleanup(() => cancelAnimationFrame(frame));
+  onCleanup(() => {
+    cancelAnimationFrame(frame);
+  });
   createEffect(() => {
     const d = ws.current(),
       many = ws.tabs().length > 1;
@@ -58,7 +67,10 @@ export function Tabs(p: {
                   role="tab"
                   aria-selected={selected(d)}
                   title={d.root + "/" + (ws.version(), d.name)}
-                  onClick={() => (selected(d) ? p.focus() : ws.select(d))}
+                  onClick={() => {
+                    if (selected(d)) p.focus();
+                    else ws.select(d);
+                  }}
                 >
                   {label()}
                   <span>
@@ -70,7 +82,9 @@ export function Tabs(p: {
                 </button>
                 <button
                   aria-label={"Close " + label()}
-                  onClick={() => p.close(d)}
+                  onClick={() => {
+                    p.close(d);
+                  }}
                 >
                   <X size={12} />
                 </button>

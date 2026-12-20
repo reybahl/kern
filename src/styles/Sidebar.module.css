@@ -11,6 +11,7 @@
   color: var(--ink-muted);
   padding: 0 13px;
 }
+
 .brand {
   height: 62px;
   display: flex;
@@ -22,15 +23,18 @@
   padding: 0 5px 0 10px;
   flex-shrink: 0;
 }
+
 .brand > svg {
   margin-top: 1px;
 }
+
 .brand button,
 .label button {
   margin-left: auto;
   color: var(--ink-muted);
   padding: 6px;
 }
+
 .actions,
 .foot,
 .tree,
@@ -39,18 +43,22 @@
   flex-direction: column;
   gap: 2px;
 }
+
 .actions,
 .foot {
   padding: 6px 0 18px;
   color: color-mix(in srgb, var(--ink) 84%, var(--ink-muted));
 }
+
 .actions {
   border-bottom: 1px solid var(--border);
 }
+
 .foot {
   padding: 13px 0 16px;
   border-top: 1px solid var(--border);
 }
+
 .actions button,
 .foot button,
 .tree button {
@@ -63,15 +71,18 @@
   justify-content: flex-start;
   white-space: nowrap;
 }
+
 .actions svg {
   width: 16px;
 }
+
 .sidebar kbd {
   margin-left: auto;
   letter-spacing: 0.3px;
   color: var(--ink-muted);
   font-size: 11.5px;
 }
+
 .label {
   display: flex;
   align-items: center;
@@ -81,6 +92,7 @@
   font-weight: 620;
   margin: 18px 5px 8px 11px;
 }
+
 .folder > button span,
 .label span,
 .file > span {
@@ -88,31 +100,36 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .tree {
   flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden auto;
   min-height: 0;
   margin: 0 -4px;
   padding: 0 4px 14px;
 }
+
 .folder > button {
   font-weight: 540;
   gap: 8px;
   color: color-mix(in srgb, var(--ink) 85%, var(--ink-muted));
   padding-left: 6px;
 }
+
 .folder > button svg,
 .actions svg,
 .foot svg {
   color: var(--ink-muted);
 }
+
 .chevron {
   transition: transform 0.16s var(--ease);
 }
+
 .folder > button[aria-expanded="false"] .chevron {
   transform: rotate(-90deg);
 }
+
 .children {
   min-width: 0;
   margin-bottom: 9px;
@@ -127,26 +144,31 @@
   height: 33px;
   margin-bottom: 1px;
 }
+
 .file svg {
   color: var(--ink-muted);
 }
+
 .file .ext {
   color: var(--ink-muted);
 }
+
 .tree button.file[aria-current] {
   color: var(--ink);
   background: var(--bg-hover);
   font-weight: 520;
 }
+
 .file[aria-current] svg {
   color: var(--accent);
 }
+
 .empty {
   padding: 12px;
   font-size: 13px;
 }
 
-@media (max-width: 1100px) {
+@media (width <= 1100px) {
   .sidebar {
     padding: 0 9px;
   }
@@ -155,10 +177,12 @@
 .fileRow {
   position: relative;
 }
+
 .fileRow:hover .file,
 .fileRow:focus-within .file {
   padding-right: 31px !important;
 }
+
 .tree button.remove {
   position: absolute;
   right: 5px;
@@ -171,11 +195,13 @@
   color: var(--ink-muted);
   pointer-events: none;
 }
+
 .fileRow:hover .remove,
 .fileRow:focus-within .remove {
   pointer-events: auto;
   opacity: 1;
 }
+
 .tree button.remove:hover {
   color: var(--diff-del-ink);
   background: var(--diff-del-bg);
@@ -191,23 +217,28 @@
 .fileRow {
   min-width: 0;
 }
+
 .folder > button span {
   display: block;
 }
+
 .file > span {
   display: block;
   min-width: 0;
 }
+
 .brand button:focus-visible,
 .tree button:focus-visible,
 .label button:focus-visible {
   outline-color: var(--accent);
 }
-@media (max-height: 640px) {
+
+@media (height <= 640px) {
   .actions,
   .foot {
     padding-block: 6px;
   }
+
   .label {
     margin-top: 9px;
   }
@@ -221,9 +252,11 @@
   border-radius: 50%;
   background: linear-gradient(135deg, var(--bg-canvas) 48%, var(--accent) 49%);
 }
+
 .foot button {
   color: var(--ink-muted);
 }
+
 .foot button:hover {
   color: var(--ink);
 }

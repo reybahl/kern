@@ -165,7 +165,7 @@ pub async fn trash_entries(state: State<'_, Workspace>) -> Result<Vec<Entry>> {
             entries.append(&mut list)
         }
     }
-    entries.sort_by(|a, b| b.time.cmp(&a.time));
+    entries.sort_by_key(|entry| std::cmp::Reverse(entry.time));
     Ok(entries)
 }
 #[tauri::command]

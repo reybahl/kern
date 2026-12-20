@@ -1,28 +1,31 @@
+import { errorMessage } from "./lib/errors";
+import { required } from "./lib/assert";
 import { archive, deleted, restore, type Deleted } from "./trash";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { createSignal, batch, onCleanup } from "solid-js";
+import type { Mode } from "./actions";
 
 export const native = isTauri();
-type Folder = {
+interface Folder {
   root: string;
   files: string[];
   fresh?: boolean;
   selected?: string;
-};
-export type Binding = {
+}
+export interface Binding {
   root: string;
   name: string;
   fresh: boolean;
   readonly: boolean;
-};
-type Change = {
+}
+interface Change {
   replace: boolean;
   tree: Folder | null;
   documents: Binding[];
   restored: boolean;
   errors: string[];
-};
+}
 export const identity = (d: Pick<Draft, "root" | "name">) =>
   d.root
     ? (d.root.endsWith("/") ? d.root : d.root + "/") + d.name
@@ -32,11 +35,11 @@ export const extension = (name: string) =>
 export const isMarkdown = (name: string) => extension(name) === "md";
 export interface Draft {
   root: string;
-  fresh?: boolean;
-  readonly?: boolean;
+  fresh?: boolean | undefined;
+  readonly?: boolean | undefined;
   registration?: Promise<void>;
-  source?: boolean;
-  mode?: import("./actions").Mode;
+  source?: boolean | undefined;
+  mode?: Mode | undefined;
   name: string;
   text: string;
   base: string | null;
@@ -44,21 +47,21 @@ export interface Draft {
   readScroll: number;
   viewport?: { key: string; x: number; y: number }[];
   caret: number;
-  end?: number;
-  direction?: "backward" | "forward" | "none";
+  end?: number | undefined;
+  direction?: "backward" | "forward" | "none" | undefined;
   missing?: boolean;
   conflict: boolean;
-  error?: string;
-  saving?: Promise<void>;
+  error?: string | undefined;
+  saving?: Promise<void> | undefined;
   timer?: number;
   revision: number;
   pending?: boolean;
 }
-const demo = import.meta.glob("../notebook/**/*.md", {
+const demo = import.meta.glob<string>("../notebook/**/*.md", {
   query: "?raw",
   eager: true,
   import: "default",
-}) as Record<string, string>;
+});
 const names = Object.keys(demo).map((k) => k.slice("../notebook/".length));
 function previewFolder(): Folder {
   return {
@@ -89,8 +92,12 @@ async function write(
   text: string,
   expected: string | null,
 ) {
-  if (native) return invoke<void>("save", { root, name, text, expected });
-  if (((await read(root, name)) ?? null) !== expected) throw "conflict";
+  if (native) {
+    await invoke<undefined>("save", { root, name, text, expected });
+    return;
+  }
+  if (((await read(root, name)) ?? null) !== expected)
+    throw new Error("conflict");
   localStorage.setItem("md:" + name, text);
 }
 
@@ -166,11 +173,13 @@ export function workspace(
   function release(d: Pick<Draft, "root" | "name">) {
     if (!native || !d.root) return;
     const path = identity(d);
-    const task = invoke<void>("release_document", {
+    const task = invoke<undefined>("release_document", {
       root: d.root,
       name: d.name,
     })
-      .catch((e) => notice(String(e)))
+      .catch((e: unknown) => {
+        notice(String(e));
+      })
       .finally(() => releasing.delete(path));
     releasing.set(path, task);
     return task;
@@ -181,7 +190,8 @@ export function workspace(
   }
   const changed = () => bump((n) => n + 1);
   const drafts = new Map<string, Draft>();
-  const dirty = (d: Draft) => d.text !== d.base && !(d.fresh && !d.text);
+  const dirty = (d: Draft) =>
+    d.text !== d.base && !((d.fresh || !d.root) && !d.text);
   let ticket = 0;
   function activate(d: Draft) {
     const old = current();
@@ -360,8 +370,8 @@ export function workspace(
         d.base = text;
         d.error = undefined;
       })
-      .catch((e) => {
-        if (String(e) === "conflict") d.conflict = true;
+      .catch((e: unknown) => {
+        if (errorMessage(e) === "conflict") d.conflict = true;
         else d.error = String(e);
       })
       .finally(() => {
@@ -408,7 +418,7 @@ export function workspace(
             changed();
           }
         })
-        .catch((e) => {
+        .catch((e: unknown) => {
           d.conflict = true;
           notice(String(e));
           changed();
@@ -424,7 +434,10 @@ export function workspace(
     if (!d) return;
     const mine = d.text,
       ext = d.name.slice(d.name.lastIndexOf("."));
-    const filename = d.name.split("/").pop()!.slice(0, -ext.length);
+    const filename = required(
+      d.name.split("/").pop(),
+      'd.name.split("/").pop()',
+    ).slice(0, -ext.length);
     try {
       const disk = await read(d.root, d.name);
       if (typeof disk !== "string") throw Error("File unavailable");
@@ -435,7 +448,7 @@ export function workspace(
       if (keep) create(mine, filename + " (local)", ext, true);
       else display(d, true);
       changed();
-    } catch (e) {
+    } catch {
       if (current() !== d || d.text !== mine) return;
       if (!keep) {
         notice("File unavailable. Save a local copy to continue.");
@@ -455,7 +468,17 @@ export function workspace(
   function cycle(step: number) {
     const list = tabs();
     if (!list.length) return;
-    select(list[(list.indexOf(current()!) + step + list.length) % list.length]);
+    select(
+      required(
+        list[
+          (list.indexOf(required(current(), "current()")) +
+            step +
+            list.length) %
+            list.length
+        ],
+        'list[(list.indexOf(required(current(), "current()")) + step + list.length) % list.length]',
+      ),
+    );
   }
   type Closed = Pick<
     Draft,
@@ -518,14 +541,21 @@ export function workspace(
       }
     }
   }
-  async function closeTab(d = current()) {
+  async function closeTab(d = current(), choice?: "save" | "discard") {
     if (!d) return;
     if (current() === d) leaving(d);
+    if (!d.root && dirty(d)) {
+      if (picking() || d.pending) return;
+      if (choice === "discard") remove(d, true);
+      else if (choice === "save" && (await save(d, true)) && !d.pending)
+        remove(d);
+      return;
+    }
     if (d.missing && !dirty(d)) {
       remove(d, true);
       return;
     }
-    if (!(await save(d, !d.root && dirty(d)))) {
+    if (!(await save(d))) {
       select(d);
       notice("Resolve changes before closing");
       return;
@@ -534,8 +564,11 @@ export function workspace(
   }
   async function reopen() {
     const i = closed.findIndex((t) => !drafts.has(identity(t)));
-    if (i < 0) return notice("No recently closed tabs");
-    const [previous] = closed.splice(i, 1);
+    if (i < 0) {
+      notice("No recently closed tabs");
+      return;
+    }
+    const previous = required(closed.splice(i, 1)[0], "closed tab");
     try {
       if (!previous.root) {
         select(Object.assign(draft(previous.name, "", null), previous));
@@ -599,9 +632,11 @@ export function workspace(
         native ? undefined : await read(dir, name),
       );
     } catch (e) {
-      if (String(e) === "conflict") {
+      if (errorMessage(e) === "conflict") {
         if (d) void check(d);
-        throw Error("The file changed on disk. Nothing was deleted.");
+        throw Error("The file changed on disk. Nothing was deleted.", {
+          cause: e,
+        });
       }
       throw e;
     }
@@ -611,8 +646,10 @@ export function workspace(
   }
   async function restoreDeleted(entry: Deleted, dir = entry.root ?? root()) {
     if (entry.root) dir = entry.root;
-    if (drafts.has(key(entry.name, dir)))
-      return notice("Name in use. Rename the existing file first.");
+    if (drafts.has(key(entry.name, dir))) {
+      notice("Name in use. Rename the existing file first.");
+      return;
+    }
     try {
       if (releasing.has(key(entry.name, dir)))
         await releasing.get(key(entry.name, dir));
@@ -668,7 +705,8 @@ export function workspace(
             result.errors.push(String(e));
           }
         }
-        if (!current() && tabs().length) select(tabs()[0]);
+        if (!current() && tabs().length)
+          select(required(tabs()[0], "tabs()[0]"));
         if (result.errors.length) notice(result.errors.join(" · "));
         return;
       }
@@ -687,14 +725,17 @@ export function workspace(
           const docs = [...(input.files ?? [])].filter((f) =>
             /\.(md|html|svg|patch|diff|csv|json)$/i.test(f.name),
           );
-          if (!docs.length) return notice("Choose supported files");
+          if (!docs.length) {
+            notice("Choose supported files");
+            return;
+          }
           for (const f of docs) {
             let name = f.webkitRelativePath || f.name;
             if (files().includes(name)) name = Date.now() + "-" + name;
             localStorage.setItem("md:" + name, await f.text());
             setFiles([...files(), name]);
           }
-          await open(files().at(-1)!);
+          await open(required(files().at(-1), "files().at(-1)"));
           notice("Imported into browser preview");
         };
         input.click();
@@ -738,7 +779,7 @@ export function workspace(
   }
   let timer: number;
   const pending = new Set<string>();
-  async function rename(title: string) {
+  async function rename(title: string): Promise<string | undefined> {
     const d = current();
     if (!d) return;
     const ext = d.name.slice(d.name.lastIndexOf("."));
@@ -806,27 +847,32 @@ export function workspace(
       }
       changed();
     } catch (e) {
-      return String(e) === "conflict" ? "That file already exists." : String(e);
+      return errorMessage(e) === "conflict"
+        ? "That file already exists."
+        : String(e);
     }
+    return undefined;
   }
   const unlisten: (() => void)[] = [];
   let disposed = false;
   onCleanup(() => {
     disposed = true;
     window.clearTimeout(timer);
-    unlisten.forEach((f) => f());
+    unlisten.forEach((f) => {
+      f();
+    });
     for (const d of drafts.values()) window.clearTimeout(d.timer);
   });
   async function watch() {
     if (!native) return;
     const handlers = await Promise.all([
-      listen("watch-error", () =>
-        notice("File watcher interrupted. Reopen the folder to resume."),
-      ),
+      listen("watch-error", () => {
+        notice("File watcher interrupted. Reopen the folder to resume.");
+      }),
       listen("route", () => void folder("next")),
-      listen<string>("session-error", (e) =>
-        notice("Could not remember session: " + e.payload),
-      ),
+      listen<string>("session-error", (e) => {
+        notice("Could not remember session: " + e.payload);
+      }),
       listen<string[]>("disk-change", ({ payload }) => {
         for (const path of payload) pending.add(path);
         window.clearTimeout(timer);
@@ -851,14 +897,16 @@ export function workspace(
               ];
               if (names.join("\0") !== files().join("\0")) setFiles(names);
             })
-            .catch((e) => {
+            .catch((e: unknown) => {
               if (dir === root()) notice(String(e));
             });
         }, 35);
       }),
     ]);
     if (disposed) {
-      handlers.forEach((f) => f());
+      handlers.forEach((f) => {
+        f();
+      });
       return;
     }
     unlisten.push(...handlers);

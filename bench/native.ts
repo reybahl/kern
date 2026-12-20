@@ -1,3 +1,4 @@
+import { required } from "../src/lib/assert";
 import type { workspace } from "../src/workspace";
 const wait = (n: number) => new Promise((r) => setTimeout(r, n));
 function assert(ok: unknown, msg: string) {
@@ -22,19 +23,25 @@ export async function verify(
   );
   run("comment");
   await wait(60);
-  const area = document.querySelector<HTMLTextAreaElement>(".review textarea")!;
+  const area = required(
+    document.querySelector<HTMLTextAreaElement>(".review textarea"),
+    'document.querySelector<HTMLTextAreaElement>(".review textarea")',
+  );
   area.value = "Confirm this change.";
   area.dispatchEvent(new Event("input", { bubbles: true }));
-  document
-    .querySelector<HTMLButtonElement>(".composing footer button:last-child")!
-    .click();
+  required(
+    document.querySelector<HTMLButtonElement>(
+      ".composing footer button:last-child",
+    ),
+    'document\n    .querySelector<HTMLButtonElement>(".composing footer button:last-child")',
+  ).click();
   await wait(250);
   for (const action of ["Resolve", "Reopen", "Delete comment"]) {
     const item = [
       ...document.querySelectorAll<HTMLButtonElement>(".comment footer button"),
     ].find((el) => el.textContent === action || el.title === action);
     assert(item, "Missing review action " + action);
-    item!.click();
+    required(item, "item").click();
     await wait(160);
     if (action === "Resolve")
       document.querySelector<HTMLButtonElement>(".comment-title")?.click();
@@ -64,9 +71,12 @@ export async function verify(
     const name = "live." + ext;
     await report("route-" + ext, { name, content: make("before") });
     await wait(850);
-    const d = ws.current()!;
+    const d = required(ws.current(), "ws.current()");
     assert(d.name === name, "CLI " + name);
-    const viewer = document.querySelector(".artifact")!;
+    const viewer = required(
+      document.querySelector(".artifact"),
+      'document.querySelector(".artifact")',
+    );
     const frame = viewer.querySelector("iframe");
     const scroller = [
       ...viewer.querySelectorAll<HTMLElement>("div[tabindex]"),
@@ -105,23 +115,32 @@ export async function verify(
   assert(/\/kern-bench-[^/]+$/.test(ws.root()), "Unexpected workspace change");
   run("new");
   await wait(80);
-  const fresh = ws.current()!;
+  const fresh = required(ws.current(), "ws.current()");
   assert(fresh.fresh && fresh.name === "Untitled.md", "new blank draft");
   await report("blank");
   await wait(60);
   run("rename");
-  const dialog = document.querySelector<HTMLDialogElement>(
-    "dialog.rename:not(.deletion)",
-  )!;
-  dialog.querySelector("input")!.value = "Accidental draft";
-  dialog.querySelector<HTMLButtonElement>('[type="submit"]')!.click();
+  const dialog = required(
+    document.querySelector<HTMLDialogElement>("dialog.rename:not(.deletion)"),
+    'document.querySelector<HTMLDialogElement>(\n    "dialog.rename:not(.deletion)",\n  )',
+  );
+  required(
+    dialog.querySelector("input"),
+    'dialog.querySelector("input")',
+  ).value = "Accidental draft";
+  required(
+    dialog.querySelector<HTMLButtonElement>('[type="submit"]'),
+    "dialog.querySelector<HTMLButtonElement>('[type=\"submit\"]')",
+  ).click();
   await wait(250);
   assert(
     ws.current()?.name === "Accidental draft.md" && !dialog.open,
     "native rename",
   );
-  const editor =
-    document.querySelector<HTMLTextAreaElement>(".editor textarea")!;
+  const editor = required(
+    document.querySelector<HTMLTextAreaElement>(".editor textarea"),
+    'document.querySelector<HTMLTextAreaElement>(".editor textarea")',
+  );
   const type = (text: string) => {
     editor.value = text;
     editor.dispatchEvent(new Event("input", { bubbles: true }));
@@ -131,23 +150,33 @@ export async function verify(
   await wait(250);
   run("comment");
   await wait(60);
-  const field = document.querySelector<HTMLTextAreaElement>(
-    ".composing textarea",
-  )!;
+  const field = required(
+    document.querySelector<HTMLTextAreaElement>(".composing textarea"),
+    'document.querySelector<HTMLTextAreaElement>(\n    ".composing textarea",\n  )',
+  );
   field.value = "Keep me";
   field.dispatchEvent(new Event("input", { bubbles: true }));
-  document
-    .querySelector<HTMLButtonElement>(".composing footer button:last-child")!
-    .click();
+  required(
+    document.querySelector<HTMLButtonElement>(
+      ".composing footer button:last-child",
+    ),
+    'document\n    .querySelector<HTMLButtonElement>(".composing footer button:last-child")',
+  ).click();
   await wait(250);
   run("delete");
   await wait(80);
-  const trash = document.querySelector<HTMLDialogElement>("dialog.deletion")!;
+  const trash = required(
+    document.querySelector<HTMLDialogElement>("dialog.deletion"),
+    'document.querySelector<HTMLDialogElement>("dialog.deletion")',
+  );
   assert(
     trash.open && trash.querySelector("button") === document.activeElement,
     "confirmation defaults to Cancel",
   );
-  trash.querySelector("button")!.click();
+  required(
+    trash.querySelector("button"),
+    'trash.querySelector("button")',
+  ).click();
   await wait(100);
   assert(
     !trash.open && ws.current() === fresh,
@@ -158,7 +187,10 @@ export async function verify(
   type("# Draft\n\nAfter");
   run("delete");
   await wait(60);
-  trash.querySelector<HTMLButtonElement>(".confirm")!.click();
+  required(
+    trash.querySelector<HTMLButtonElement>(".confirm"),
+    'trash.querySelector<HTMLButtonElement>(".confirm")',
+  ).click();
   await wait(300);
   assert(
     !ws.files().includes("Accidental draft.md") && !ws.tabs().includes(fresh),
@@ -166,7 +198,10 @@ export async function verify(
   );
   await report("trashed");
   await wait(60);
-  document.querySelector<HTMLButtonElement>(".toast button")!.click();
+  required(
+    document.querySelector<HTMLButtonElement>(".toast button"),
+    'document.querySelector<HTMLButtonElement>(".toast button")',
+  ).click();
   await wait(420);
   assert(
     ws.current()?.name === "Accidental draft.md" &&

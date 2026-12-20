@@ -1,3 +1,4 @@
+import { required } from "./lib/assert";
 export const modes = ["Write", "Split", "Read"] as const;
 export type Mode = (typeof modes)[number];
 export const shortcuts: Record<string, [string, string]> = {
@@ -40,7 +41,9 @@ export function shortcut(e: KeyboardEvent) {
   if (e.shiftKey && e.key === "Backspace") return "delete";
   const key = e.code.startsWith("Key") ? e.code.slice(3) : e.key.toUpperCase();
   const combo = (e.altKey ? "⌥" : "") + (e.shiftKey ? "⇧" : "") + "⌘" + key;
-  return Object.keys(shortcuts).find((k) => shortcuts[k][1] === combo);
+  return Object.keys(shortcuts).find(
+    (k) => required(shortcuts[k], "shortcuts[k]")[1] === combo,
+  );
 }
 export function score(item: string, search: string) {
   const haystack = item.toLowerCase();

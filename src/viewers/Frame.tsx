@@ -1,9 +1,11 @@
-import { createEffect, onCleanup } from "solid-js";
+import { frameMessage } from "./messages";
+import type { Draft } from "../workspace";
+import { createEffect, onCleanup, untrack } from "solid-js";
 import clean from "dompurify";
 import bridge from "./bridge.js?raw";
 import css from "./Viewer.module.css";
 const policy =
-  "default-src 'none'; script-src 'sha256-Ei2dENYYgn8HaTeLnXg8Mtt/TN19lE5WjMQU98bJZQY='; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
+  "default-src 'none'; script-src 'sha256-jgtD996dywDhJeh1ghhmmjZa2bdFBerj2wetBI4/5/A='; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
 function preview(text: string, svg: boolean) {
   const content = clean.sanitize(text, {
     WHOLE_DOCUMENT: true,
@@ -44,17 +46,13 @@ function preview(text: string, svg: boolean) {
     content
   );
 }
-export default function Frame(p: {
-  text: string;
-  svg: boolean;
-  doc: import("../workspace").Draft;
-}) {
+export default function Frame(p: { text: string; svg: boolean; doc: Draft }) {
   let host!: HTMLDivElement,
     current: HTMLIFrameElement | undefined,
     pending: HTMLIFrameElement | undefined,
     timer: number;
   let version = 0;
-  const doc = p.doc;
+  const doc = untrack(() => p.doc);
   const points = (doc.viewport ??= [{ key: "page", x: 0, y: doc.readScroll }]);
   function remember(pt: (typeof points)[number]) {
     if (
@@ -109,15 +107,16 @@ export default function Frame(p: {
     if (refocus) frame.focus({ preventScroll: true });
     pending = undefined;
   }
-  function position(e: MessageEvent) {
+  function position(e: MessageEvent<unknown>) {
+    const data = frameMessage(e.data);
+    if (!data) return;
     if (e.origin !== "null") return;
     if (
-      e.data?.type === "navigation" &&
-      current &&
-      e.source === current.contentWindow &&
+      data?.type === "navigation" &&
+      e.source === current?.contentWindow &&
       document.activeElement === current
     ) {
-      const code = e.data.code;
+      const code = data.code;
       if (
         ![
           "KeyE",
@@ -136,10 +135,9 @@ export default function Frame(p: {
         ].includes(code)
       )
         return;
-      if (code === "KeyD" && !e.data.shift) return;
-      if (e.data.shift && ["KeyW", "KeyE", "KeyP", "KeyK"].includes(code))
-        return;
-      if (e.data.alt && code !== "KeyO") return;
+      if (code === "KeyD" && !data.shift) return;
+      if (data.shift && ["KeyW", "KeyE", "KeyP", "KeyK"].includes(code)) return;
+      if (data.alt && code !== "KeyO") return;
       const keys: Record<string, string> = {
         Tab: "Tab",
         Slash: "/",
@@ -152,40 +150,34 @@ export default function Frame(p: {
         new KeyboardEvent("keydown", {
           code,
           key: keys[code] ?? code.slice(3),
-          altKey: e.data.alt === true,
+          altKey: data.alt,
           ctrlKey: true,
-          shiftKey: e.data.shift === true,
+          shiftKey: data.shift,
         }),
       );
       return;
     }
-    if (
-      e.data?.type === "restored" &&
-      pending &&
-      e.source === pending.contentWindow
-    ) {
-      if (e.data.version !== version) {
+    if (data?.type === "restored" && e.source === pending?.contentWindow) {
+      if (data.version !== version) {
         pending.contentWindow?.postMessage(
           { type: "restore", positions: points, version },
           "*",
         );
         return;
       }
-      for (const pt of e.data.positions) remember(pt);
+      for (const pt of data.positions) remember(pt);
       reveal(pending);
     }
-    if (
-      e.data?.type === "position" &&
-      current &&
-      e.source === current.contentWindow
-    ) {
-      remember(e.data);
+    if (data?.type === "position" && e.source === current?.contentWindow) {
+      remember(data);
       version++;
     }
   }
   createEffect(() => {
     host.addEventListener("wheel", onWheel, { passive: false, capture: true });
-    onCleanup(() => host.removeEventListener("wheel", onWheel, true));
+    onCleanup(() => {
+      host.removeEventListener("wheel", onWheel, true);
+    });
   });
   window.addEventListener("message", position);
   onCleanup(() => {
@@ -210,7 +202,9 @@ export default function Frame(p: {
         { type: "restore", positions: points, version },
         "*",
       );
-      timer = window.setTimeout(() => reveal(frame), 200);
+      timer = window.setTimeout(() => {
+        reveal(frame);
+      }, 200);
     };
     frame.srcdoc = preview(p.text, p.svg);
     host.append(frame);

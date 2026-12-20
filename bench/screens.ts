@@ -8,7 +8,7 @@ page.on("pageerror", console.error);
 page.on("console", (e) => {
   if (e.type() === "error") console.log(e.text());
 });
-await page.goto(process.env.KERN_URL || "http://localhost:1420/");
+await page.goto(process.env["KERN_URL"] || "http://localhost:1420/");
 await page.waitForSelector("article h1");
 await page.evaluate(() => document.fonts.ready);
 await page.waitForTimeout(650);

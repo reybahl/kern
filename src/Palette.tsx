@@ -1,3 +1,5 @@
+import { required } from "./lib/assert";
+import type { Deleted } from "./trash";
 import { editing } from "./format";
 import { themes, paintTheme, savedTheme } from "./lib/themes";
 import { createMemo, createSignal, For, Show, onMount } from "solid-js";
@@ -19,7 +21,7 @@ export function Palette(p: {
   folder: boolean;
   feedback: boolean;
   theme: string;
-  deleted: import("./trash").Deleted[];
+  deleted: Deleted[];
   artifact: boolean;
   writing: boolean;
   files: string[];
@@ -45,6 +47,7 @@ export function Palette(p: {
   const search = () => ["commands", "files"].includes(p.type);
   const items = createMemo(() => {
     const list: Record<string, string> = {};
+    const excluded = new Set<string>();
     const prefs = {
       themes: "Switch Theme",
       theme: "Toggle light / dark",
@@ -64,10 +67,10 @@ export function Palette(p: {
           ? entry.root + "/" + entry.name
           : entry.name;
     if (p.type === "commands") {
-      list.trash = "Restore deleted file…";
+      list["trash"] = "Restore deleted file…";
       if (p.folder) list["close-folder"] = "Close Folder";
-      list.install = "Install kern CLI";
-      if (p.feedback) list.feedback = "Copy Comments as Agent Feedback";
+      list["install"] = "Install kern CLI";
+      if (p.feedback) list["feedback"] = "Copy Comments as Agent Feedback";
     }
     if (p.type === "templates")
       for (const key of Object.keys(templates)) list["template:" + key] = key;
@@ -103,9 +106,9 @@ export function Palette(p: {
         "export:HTML",
         "export:Markdown",
       ])
-        delete list[id];
-      list.mode = "Toggle Preview / Source";
-      list.copy = "Copy source";
+        excluded.add(id);
+      list["mode"] = "Toggle Preview / Source";
+      list["copy"] = "Copy source";
     }
     if (!p.hasFile && p.type === "commands") {
       for (const action of [
@@ -122,10 +125,10 @@ export function Palette(p: {
         "comment",
         "feedback",
       ])
-        delete list[action];
+        excluded.add(action);
       for (const key in list)
         if (key.startsWith("export:") || key.startsWith("mode:"))
-          delete list[key];
+          excluded.add(key);
     }
     if (search()) for (const name of p.files) list["open:" + name] = name;
     if (p.type === "keys")
@@ -141,6 +144,7 @@ export function Palette(p: {
         { key: "move", label: "Move lines", hint: "⌥↑ / ⌥↓" },
       ];
     return Object.entries(list)
+      .filter(([key]) => !excluded.has(key))
       .map(([key, label]) => ({
         key,
         label,
@@ -169,8 +173,8 @@ export function Palette(p: {
   function select(i: number) {
     setIndex(i);
     if (p.type === "themes") {
-      document.documentElement.dataset.preview = "";
-      paintTheme(items()[i].key.slice(6));
+      document.documentElement.dataset["preview"] = "";
+      paintTheme(required(items()[i], "items()[i]").key.slice(6));
     }
   }
   function move(next: number) {
@@ -249,7 +253,13 @@ export function Palette(p: {
           ) : (
             <strong>{title[p.type]}</strong>
           )}
-          <button title="Close" aria-label="Close" onClick={p.close}>
+          <button
+            title="Close"
+            aria-label="Close"
+            onClick={() => {
+              p.close();
+            }}
+          >
             <X size={16} />
           </button>
         </header>
@@ -279,7 +289,9 @@ export function Palette(p: {
                 onMouseMove={() => {
                   if (i() !== index()) select(i());
                 }}
-                onClick={() => p.run(item.key)}
+                onClick={() => {
+                  p.run(item.key);
+                }}
               >
                 <Show when={search()}>
                   {item.key.startsWith("open:") ? (
@@ -323,7 +335,9 @@ export function Palette(p: {
                   {item.key === "themes"
                     ? p.theme
                     : p.type === "trash"
-                      ? new Date(p.deleted[i()].time).toLocaleString()
+                      ? new Date(
+                          required(p.deleted[i()], "p.deleted[i()]").time,
+                        ).toLocaleString()
                       : item.hint}
                 </kbd>
               </button>

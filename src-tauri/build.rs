@@ -4,6 +4,7 @@ fn main() {
     cc::Build::new()
         .file("../bench/input.m")
         .flag("-fobjc-arc")
+        .warnings_into_errors(true)
         .compile("kern_test_input");
     tauri_build::build()
 }

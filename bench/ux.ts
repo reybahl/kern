@@ -1,3 +1,4 @@
+import { required } from "../src/lib/assert";
 // Disposable Chrome profiles only. Native equivalents run against bench/run.ts's temporary tree.
 import { chromium, type Page } from "playwright-core";
 import { strict as assert } from "node:assert";
@@ -87,11 +88,12 @@ function ui(p: Page) {
   };
   const stored = (name: string) =>
     p.evaluate((n) => localStorage.getItem("md:" + n), name);
-  const focused = async () =>
+  const focused = async () => {
     assert.ok(
       await editor.evaluate((el) => el === document.activeElement),
       "editor should regain focus",
     );
+  };
   const more = async (action: string) => {
     await p.locator('[aria-label="More options"]').click();
     await p.locator(".popover").getByText(action, { exact: true }).click();
@@ -111,6 +113,146 @@ function ui(p: Page) {
   };
 }
 try {
+  await test("close-unsaved", async (p) => {
+    const { cmd, key, editor, tab, focused, command, stored } = ui(p);
+    await command("Close Folder");
+    await cmd("n");
+    await editor.fill("Only in memory");
+    await cmd("w");
+    const prompt = p.locator(".close-draft[open]");
+    await prompt.waitFor();
+    assert.equal(await prompt.locator("button:focus").textContent(), "Save");
+    await key("Escape");
+    await prompt.waitFor({ state: "hidden" });
+    await focused();
+    assert.equal(await editor.inputValue(), "Only in memory");
+    await cmd("w");
+    p.once("dialog", (d) => void d.dismiss());
+    await key("Enter");
+    await focused();
+    assert.equal(await editor.inputValue(), "Only in memory");
+    await cmd("w");
+    await cmd("d");
+    assert.equal(await tab.textContent(), "One.md");
+    assert.equal(await stored("Untitled.md"), null);
+    await cmd("n");
+    await editor.fill("Save me");
+    await cmd("w");
+    p.once("dialog", (d) => void d.accept("Kept.md"));
+    await key("Enter");
+    assert.equal(await stored("Kept.md"), "Save me");
+    assert.equal(await tab.textContent(), "One.md");
+    await cmd("n");
+    await editor.fill("erase me");
+    await editor.fill("");
+    await cmd("w");
+    assert.equal(await tab.textContent(), "One.md");
+  });
+  await test("split-focus", async (p) => {
+    const { cmd, editor, type } = ui(p);
+    await editor.fill("First\n\nEditing\n\nLast");
+    await editor.evaluate((el: HTMLTextAreaElement) => {
+      el.setSelectionRange(14, 14);
+    });
+    await cmd("e");
+    await cmd("Shift+f");
+    await p.locator("article .block:nth-child(2):not(.dim)").waitFor();
+    await p.waitForTimeout(310);
+    const samples = await p.evaluateHandle(() => {
+      const samples: number[] = [];
+      const sample = () => {
+        const el =
+          document.querySelector("article .block:nth-child(2)") ??
+          (() => {
+            throw new Error(
+              "Missing " +
+                'document.querySelector("article .block:nth-child(2)")',
+            );
+          })();
+        samples.push(Number(getComputedStyle(el).opacity));
+      };
+      const observer = new MutationObserver(sample);
+      observer.observe(
+        document.querySelector("article") ??
+          (() => {
+            throw new Error("Missing " + 'document.querySelector("article")');
+          })(),
+        {
+          childList: true,
+          subtree: true,
+          attributeFilter: ["class"],
+        },
+      );
+      return { samples, observer };
+    });
+    for (const word of [" new words", " while", " typing"]) {
+      await type(word);
+      await p
+        .locator("article .block")
+        .filter({ hasText: word.trim() })
+        .waitFor();
+    }
+    const values = await samples.evaluate(({ samples, observer }) => {
+      observer.disconnect();
+      return samples;
+    });
+    assert.ok(values.length >= 3);
+    assert.equal(Math.min(...values), 1);
+    assert.equal(await p.locator("article .block.dim").count(), 2);
+  });
+  await test("image-drop", async (p) => {
+    const { cmd, editor } = ui(p);
+    await cmd("e");
+    await editor.fill("Start\n\nEnd");
+    await editor.evaluate((el: HTMLTextAreaElement) => {
+      // Put the caret on the first line and drop at the start of the third.
+      el.setSelectionRange(0, 0);
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      const dataTransfer = new DataTransfer();
+      dataTransfer.setData("text/plain", "/tmp/Blue sky.svg");
+      dataTransfer.items.add(
+        new File(
+          [
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="blue"/></svg>',
+          ],
+          "Blue sky.svg",
+          { type: "image/svg+xml" },
+        ),
+      );
+      const event = new DragEvent("drop", {
+        dataTransfer,
+        bubbles: true,
+        cancelable: true,
+        clientX: rect.left + parseFloat(style.paddingLeft) + 1,
+        clientY:
+          rect.top +
+          parseFloat(style.paddingTop) +
+          2.5 * parseFloat(style.lineHeight),
+      });
+      if (el.dispatchEvent(event))
+        throw Error("Default path insertion allowed");
+    });
+    const loaded = () =>
+      p.waitForFunction(
+        () =>
+          document.querySelector<HTMLImageElement>("article img")
+            ?.naturalWidth === 10,
+      );
+    await loaded();
+    const text = await editor.inputValue();
+    assert.match(
+      text,
+      /^Start\n\n!\[Blue sky\]\(assets\/Blue-sky-[a-f0-9]+\.svg\)End$/,
+    );
+    await cmd("z");
+    assert.equal(await editor.inputValue(), "Start\n\nEnd");
+    await cmd("Shift+z");
+    await cmd("s");
+    await p.reload();
+    await loaded();
+    assert.equal(await editor.inputValue(), text);
+  });
   await test("blank", async (p) => {
     const { cmd, tab, stored, focused, key } = ui(p);
     await cmd("n");
@@ -196,7 +338,9 @@ try {
     await p.getByRole("button", { name: "Move to Trash" }).click();
     assert.equal(await tab.textContent(), "One.md");
     assert.equal(await stored("Two.md"), null);
-    await p.evaluate(() => localStorage.setItem("md:Two.md", "different file"));
+    await p.evaluate(() => {
+      localStorage.setItem("md:Two.md", "different file");
+    });
     await p.getByRole("button", { name: "Undo" }).click();
     assert.equal(await stored("Two.md"), "different file");
   });
@@ -209,9 +353,9 @@ try {
     await focused();
     await p.locator('aside button[title="One.md"]').click();
     await focused();
-    await editor.evaluate((el: HTMLTextAreaElement) =>
-      el.setSelectionRange(2, 5),
-    );
+    await editor.evaluate((el: HTMLTextAreaElement) => {
+      el.setSelectionRange(2, 5);
+    });
     for (const dialog of [
       "k",
       "p",
@@ -232,6 +376,31 @@ try {
         [2, 5],
       );
     }
+  });
+  await test("corrupt-review-preserved", async (p) => {
+    const corrupt = '[{"id":"broken","offset":"invalid"}]';
+    await p.evaluate((raw) => {
+      localStorage.setItem("review:One.md", raw);
+    }, corrupt);
+    await p.reload();
+    await p.locator(".editor textarea").waitFor();
+    const { cmd, type } = ui(p);
+    await cmd("Shift+m");
+    await type("Do not overwrite the sidecar");
+    await cmd("Enter");
+    await p
+      .locator(".toast")
+      .filter({ hasText: "Comments could not be read" })
+      .waitFor();
+    assert.equal(
+      await p.evaluate(() => localStorage.getItem("review:One.md")),
+      corrupt,
+    );
+    assert.equal(
+      await p.locator(".review textarea").inputValue(),
+      "Do not overwrite the sidecar",
+    );
+    assert.equal(await p.locator(".comment-title").count(), 0);
   });
   await test("review-focus", async (p) => {
     const { cmd, key, type, focused } = ui(p);
@@ -275,7 +444,9 @@ try {
   await test("conflict", async (p) => {
     const { editor, stored, cmd, tab } = ui(p);
     await editor.fill("unsaved local");
-    await p.evaluate(() => localStorage.setItem("md:One.md", "Agent revision"));
+    await p.evaluate(() => {
+      localStorage.setItem("md:One.md", "Agent revision");
+    });
     await cmd("s");
     await p.locator(".warning").waitFor();
     await cmd("w");
@@ -289,6 +460,7 @@ try {
   await test("failure-retry", async (p) => {
     const { editor, cmd, stored } = ui(p);
     await p.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- Capture the prototype method; invoke below with explicit `this`.
       const raw = Storage.prototype.setItem;
       Storage.prototype.setItem = function (k, v) {
         if (k === "md:One.md") {
@@ -330,7 +502,9 @@ try {
     const { cmd, key, stored, editor } = ui(p);
     await cmd("Shift+Backspace");
     await p.locator("dialog.deletion[open]").waitFor();
-    await p.evaluate(() => localStorage.setItem("md:One.md", "External"));
+    await p.evaluate(() => {
+      localStorage.setItem("md:One.md", "External");
+    });
     await p.locator(".deletion .confirm").click();
     await p.locator("dialog[open] [role=alert]").waitFor();
     assert.equal(await stored("One.md"), "External");
@@ -380,9 +554,9 @@ try {
     await key("Enter");
     assert.equal(await editor.inputValue(), "* task\n* ");
     await editor.fill("first\nsecond\nthird");
-    await editor.evaluate((el: HTMLTextAreaElement) =>
-      el.setSelectionRange(0, 6),
-    );
+    await editor.evaluate((el: HTMLTextAreaElement) => {
+      el.setSelectionRange(0, 6);
+    });
     await key("Tab");
     assert.equal(await editor.inputValue(), "  first\nsecond\nthird");
     await key("Shift+Tab");
@@ -431,7 +605,10 @@ try {
         });
     }
     const original = await cards.last().elementHandle();
-    await editor.focus();await editor.evaluate((el:HTMLTextAreaElement)=>el.setSelectionRange(0,0));
+    await editor.focus();
+    await editor.evaluate((el: HTMLTextAreaElement) => {
+      el.setSelectionRange(0, 0);
+    });
     await p.keyboard.insertText("# New heading\n\n");
     await p.locator("article h1").waitFor();
     assert.ok(
@@ -446,15 +623,21 @@ try {
     await p.locator(".divider").waitFor();
     const handle = await p.locator(".divider").boundingBox();
     assert.ok(handle);
-    const origin = handle!.x + 0.5;
+    const origin = handle.x + 0.5;
     await p.mouse.move(origin, 200);
     await p.mouse.down();
     await p.mouse.move(origin + 130, 200, { steps: 15 });
     await p.mouse.up();
     await p.waitForTimeout(70);
     assert.ok(
-      Math.abs((await p.locator(".divider").boundingBox())!.x - origin - 130) <
-        4,
+      Math.abs(
+        required(
+          await p.locator(".divider").boundingBox(),
+          '(await p.locator(".divider").boundingBox())',
+        ).x -
+          origin -
+          130,
+      ) < 4,
     );
     await p.locator(".reader").evaluate((el) => (el.scrollTop = 4200));
     await cmd("e");
@@ -472,7 +655,11 @@ try {
       await p.waitForTimeout(50);
       const overflow = await p.evaluate(() =>
         [".bar", ".status", ".stage"].map((s) => {
-          const el = document.querySelector(s)!;
+          const el =
+            document.querySelector(s) ??
+            (() => {
+              throw new Error("Missing " + "document.querySelector(s)");
+            })();
           return el.scrollWidth - el.clientWidth;
         }),
       );

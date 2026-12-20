@@ -1,3 +1,4 @@
+import { required } from "../src/lib/assert";
 import { chromium } from "playwright-core";
 import { strict as assert } from "node:assert";
 import { preview } from "vite";
@@ -74,7 +75,7 @@ try {
   const feedback = await page.evaluate(() => navigator.clipboard.readText());
   assert.match(
     feedback,
-    /Review comments on Review.md:\n1. \[Section: Cache\] "Write a test before changing the cache."\n   -> What should happen/,
+    /Review comments on Review.md:\n1. \[Section: Cache\] "Write a test before changing the cache."\n {3}-> What should happen/,
   );
   await pick();
   const colors = new Set<string>();
@@ -91,7 +92,7 @@ try {
     await press("ArrowDown");
     assert.equal(await theme(), t.id);
     for (const [i, selector] of surfaces.entries()) {
-      swatches[i].add(
+      required(swatches[i], "swatches[i]").add(
         await page
           .locator(selector)
           .first()

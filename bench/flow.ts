@@ -1,3 +1,4 @@
+import { required } from "../src/lib/assert";
 import { invoke } from "@tauri-apps/api/core";
 import { identity, type workspace } from "../src/workspace";
 type Store = ReturnType<typeof workspace>;
@@ -20,9 +21,12 @@ async function route(path: string) {
 }
 async function scroll(ws: Store, run: (s: string) => void) {
   const current = () =>
-    document.querySelector<HTMLIFrameElement>(
-      'iframe[title="Isolated artifact preview"][style*="visible"]',
-    )!;
+    required(
+      document.querySelector<HTMLIFrameElement>(
+        'iframe[title="Isolated artifact preview"][style*="visible"]',
+      ),
+      'document.querySelector<HTMLIFrameElement>(\n      \'iframe[title="Isolated artifact preview"][style*="visible"]\',\n    )',
+    );
   async function input(kind = 0, dx = 0, dy = 196) {
     const frame = current();
     assert(frame, "No preview frame");
@@ -169,8 +173,10 @@ async function transitions(
   if (scenario === "keyboard") {
     run("mode:Write");
     await wait(140);
-    const field =
-      document.querySelector<HTMLTextAreaElement>(".editor textarea")!;
+    const field = required(
+      document.querySelector<HTMLTextAreaElement>(".editor textarea"),
+      'document.querySelector<HTMLTextAreaElement>(".editor textarea")',
+    );
     field.focus();
     field.setSelectionRange(2, 10);
     const key = async (kind: number) => {
@@ -190,7 +196,45 @@ async function transitions(
     assert(field.value.startsWith("# **Planning**"), "Native redo");
     await key(11);
     assert(field.value === original, "Native undo before exit");
-    await ws.save(ws.current()!);
+    await ws.save(required(ws.current(), "ws.current()"));
+    run("mode:Split");
+    field.setSelectionRange(0, 0);
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(
+      new File(
+        [
+          '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle r="8"/></svg>',
+        ],
+        "Test diagram.svg",
+        { type: "image/svg+xml" },
+      ),
+    );
+    field.dispatchEvent(
+      new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }),
+    );
+    const image = () => document.querySelector<HTMLImageElement>("article img");
+    for (let i = 0; i < 60 && !image()?.src; i++) await wait(50);
+    const img = image();
+    assert(img?.src, "Missing preview image " + img?.outerHTML);
+    await img.decode();
+    assert(
+      field.value.startsWith("![Test diagram](assets/") && img.naturalWidth > 0,
+      "Native image drop: " + field.value.slice(0, 80),
+    );
+    run("undo");
+    assert(field.value === original, "Undo image drop");
+    await ws.save(required(ws.current(), "ws.current()"));
+    const note = ws.current();
+    run("new");
+    field.value = "Unsaved";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await key(14);
+    assert(
+      document.querySelector(".close-draft[open]"),
+      "Missing close prompt",
+    );
+    await key(15);
+    assert(ws.current() === note && ws.tabs().length === 1, "Native discard");
     return;
   }
   if (scenario === "loose-restored") {
@@ -276,11 +320,13 @@ async function transitions(
   assert(
     !inventoryBefore.scans &&
       inventoryBefore.watches.length === 1 &&
-      !inventoryBefore.watches[0].recursive &&
-      inventoryBefore.watches[0].files === 1,
+      !required(inventoryBefore.watches[0], "inventoryBefore.watches[0]")
+        .recursive &&
+      required(inventoryBefore.watches[0], "inventoryBefore.watches[0]")
+        .files === 1,
     "Unrequested sibling access",
   );
-  const first = ws.current()!,
+  const first = required(ws.current(), "ws.current()"),
     path = identity(first),
     root = path.slice(0, path.indexOf("/project/"));
   assert(root.split("/").pop()?.startsWith("kern-flow-"), "Expected fixture");
@@ -305,7 +351,7 @@ async function transitions(
     await ws.closeTab();
   }
   await route("outside/Plan α.md");
-  const other = ws.current()!;
+  const other = required(ws.current(), "ws.current()");
   assert(
     ws.tabs().length === 2 &&
       other !== first &&
@@ -321,8 +367,10 @@ async function transitions(
   await pick("project/deep/Plan α.md");
   assert(ws.current() === first, "Dialog file reuse");
   run("mode:Write");
-  const editor =
-    document.querySelector<HTMLTextAreaElement>(".editor textarea")!;
+  const editor = required(
+    document.querySelector<HTMLTextAreaElement>(".editor textarea"),
+    'document.querySelector<HTMLTextAreaElement>(".editor textarea")',
+  );
   editor.focus();
   editor.setSelectionRange(4, 9, "backward");
   editor.scrollTop = 400;
@@ -331,9 +379,10 @@ async function transitions(
   assert(top > 0, "Fixture did not scroll");
   run("comment");
   await wait(80);
-  const comment = document.querySelector<HTMLTextAreaElement>(
-    ".composing textarea",
-  )!;
+  const comment = required(
+    document.querySelector<HTMLTextAreaElement>(".composing textarea"),
+    'document.querySelector<HTMLTextAreaElement>(\n    ".composing textarea",\n  )',
+  );
   comment.value = "still reviewing";
   comment.dispatchEvent(new Event("input", { bubbles: true }));
   await route("project");
@@ -374,9 +423,12 @@ async function transitions(
       ?.value === "still reviewing",
     "Lost unfinished review",
   );
-  document
-    .querySelector<HTMLButtonElement>(".composing footer button:last-child")!
-    .click();
+  required(
+    document.querySelector<HTMLButtonElement>(
+      ".composing footer button:last-child",
+    ),
+    'document\n    .querySelector<HTMLButtonElement>(".composing footer button:last-child")',
+  ).click();
   await wait(300);
   await ws.folder("close");
   assert(
@@ -404,7 +456,7 @@ async function transitions(
   await ws.closeTab();
   run("new");
   await wait(80);
-  const blank = ws.current()!;
+  const blank = required(ws.current(), "ws.current()");
   assert(!blank.root && blank.fresh, "Blank inherited a parent");
   ws.edit(blank, "No default destination");
   await wait(650);
@@ -469,7 +521,8 @@ async function transitions(
   await report("removed");
   await wait(700);
   assert(
-    first.missing && String(first.text) === "agent revision",
+    // The native watcher mutates the draft across awaits; widen the stale literal narrowing.
+    first.missing && (first.text as string) === "agent revision",
     "External rename discarded buffer",
   );
   await ws.closeTab(first);
