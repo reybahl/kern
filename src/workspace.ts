@@ -384,7 +384,9 @@ export function workspace(
   }
   async function flush() {
     await Promise.all(releasing.values());
-    for (const d of [...drafts.values()]) {
+    // Saving awaits user interactions; preserve the set of drafts being closed.
+    const pendingDrafts = [...drafts.values()];
+    for (const d of pendingDrafts) {
       if (!(await save(d, !d.root && dirty(d)))) {
         if (current() !== d) activate(d);
         notice("Save or resolve this draft before closing");

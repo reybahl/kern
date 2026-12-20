@@ -68,7 +68,7 @@ export default function DocumentBlock(p: {
           <Card block={b} notice={p.notice} />
         )
       ) : (
-        // eslint-disable-next-line solid/no-innerhtml -- Markdown parser escapes raw HTML and sanitizes rendered HTML with DOMPurify.
+        // oxlint-disable-next-line solid/no-innerhtml -- Markdown parser escapes raw HTML and sanitizes rendered HTML with DOMPurify.
         <div class="markup" innerHTML={b.html} />
       )}
     </div>

@@ -460,7 +460,7 @@ try {
   await test("failure-retry", async (p) => {
     const { editor, cmd, stored } = ui(p);
     await p.evaluate(() => {
-      // eslint-disable-next-line @typescript-eslint/unbound-method -- Capture the prototype method; invoke below with explicit `this`.
+      // oxlint-disable-next-line typescript/unbound-method -- Capture the prototype method; invoke below with explicit `this`.
       const raw = Storage.prototype.setItem;
       Storage.prototype.setItem = function (k, v) {
         if (k === "md:One.md") {

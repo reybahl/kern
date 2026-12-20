@@ -57,4 +57,3 @@ for (let layer = 0; layer < 3; layer++) {
 }
 parts.push("</svg>");
 await Bun.write("public/kern-ridges.svg", parts.join(""));
-export {};

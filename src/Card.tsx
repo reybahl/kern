@@ -109,7 +109,7 @@ export default function Card(props: {
                 </span>
                 <span
                   data-syntax=""
-                  // eslint-disable-next-line solid/no-innerhtml -- The worker escapes token text and the fallback escapes source.
+                  // oxlint-disable-next-line solid/no-innerhtml -- The worker escapes token text and the fallback escapes source.
                   innerHTML={lines()?.[i()] || escape(row.line)}
                 />
                 {"\n"}

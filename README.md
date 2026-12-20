@@ -158,12 +158,14 @@ These work in Write and in the source pane of Split. Select text to wrap or unwr
 
 ## Verification
 
-The required code-quality gate is `bun run checks`. It runs formatting checks,
-zero-warning type-aware ESLint (including Solid reactivity), Stylelint, strict
+The required code-quality gate is `bun run checks`. It runs Oxfmt formatting checks,
+zero-warning type-aware Oxlint (including Solid reactivity), Stylelint, strict
 TypeScript across application code, the preview helper, tests, tooling and
 benchmarks, unit tests, Rust formatting, Clippy for all targets/features, Rust
 tests and a production build. CI runs this same command on macOS. Browser and
 native integration suites below remain separate from the noninteractive gate.
+The gate builds frontend assets before compiling Tauri, so it also works in a
+fresh checkout without `dist/`. For standalone Rust checks, run `bun run build` first.
 
 ```sh
 bun run format       # format source and regenerate CSS types / preview CSP hashes
@@ -176,7 +178,14 @@ TypeScript additionally checks unchecked indexing, exact optional properties,
 implicit returns, unused code and import boundaries. Unsafe `any` flow, missing
 promise handling and non-null assertions fail linting. Intentional numeric
 labels and empty-string fallbacks are allowed; mutable Solid/DOM state is not
-treated as immutable by the unnecessary-condition rule. Stylelint checks CSS
+treated as immutable by the unnecessary-condition rule. Oxlint uses the Rust-based
+`tsrs` backend for type-aware linting and runs Solid's official framework rules
+through its JS plugin API; there is no ESLint runner or Prettier dependency.
+Required peer packages are explicit dependencies; `bunfig.toml` disables automatic
+peer installation so Solid's optional legacy linter is not pulled back in.
+Toolchain guard tests exercise the real configs: unsafe data, bad promises and
+broken Solid reactivity must fail, while valid code and formatted source must pass.
+Stylelint checks CSS
 correctness and duplicate selectors without forcing unrelated components into
 a global specificity order. Generated output, notebook content and local
 `.kern/` metadata are excluded from source formatting. Native benchmark helpers

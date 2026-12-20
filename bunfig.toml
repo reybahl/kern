@@ -1,0 +1,3 @@
+[install]
+# Required peers are explicit dependencies; do not install Solid's optional ESLint runner.
+peer = false

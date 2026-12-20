@@ -284,7 +284,7 @@ textarea,
   resize: none;
   background: none;
   border: none;
-  padding: 52px max(34px, (100% - 68ch)/2) 30vh;
+  padding: 52px max(34px, (100% - 68ch) / 2) 30vh;
   font: var(--size)/1.65 var(--prose);
   outline: none !important;
   white-space: pre-wrap;
